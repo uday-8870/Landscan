@@ -13,16 +13,15 @@ from ee_batch import FEAT_DIM, FEAT_VERSION, feature_from_points
 from logic import verdict_for
 
 HERE = os.path.dirname(__file__)
-DB_PATH = os.environ.get("LABELS_DB", os.path.join(HERE, "landscan.db"))
 OLD_JSON = os.environ.get("LABELS_PATH", os.path.join(HERE, "labels.json"))
 
 # label -> (display name, risk points if this plot looks like it, is_risky)
 CLASSES = {
-    "lake_bed": ("known lake bed / water body land", 45, True),
-    "encroachment": ("known encroachment (buffer / FTL / govt land)", 40, True),
-    "unapproved_layout": ("known unapproved layout", 30, True),
-    "clean": ("clean, problem free plot", 0, False),
-    "hotspot": ("area that later boomed", 0, False),
+    "lake_bed": ("Known lake bed or water body land", 45, True),
+    "encroachment": ("Known encroachment on buffer, FTL, or government land", 40, True),
+    "unapproved_layout": ("Known unapproved layout", 30, True),
+    "clean": ("Clean, problem free plot", 0, False),
+    "hotspot": ("Area that later boomed", 0, False),
 }
 DEFAULT_SIM, DEFAULT_GAP = 0.75, 0.03
 
@@ -30,13 +29,21 @@ _lock = threading.Lock()
 _cache = {}
 
 
+def _db_path():
+    return os.environ.get("LANDSCAN_DB") or os.environ.get("LABELS_DB") or os.path.join(HERE, "landscan.db")
+
+
 def _db():
-    c = sqlite3.connect(DB_PATH, timeout=15)
+    c = sqlite3.connect(_db_path(), timeout=15)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA journal_mode=WAL")
     c.execute("""CREATE TABLE IF NOT EXISTS labels(
         id INTEGER PRIMARY KEY AUTOINCREMENT, lat REAL NOT NULL, lon REAL NOT NULL, label TEXT NOT NULL,
-        feat TEXT NOT NULL, ver INTEGER NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        feat TEXT NOT NULL, ver INTEGER NOT NULL, user_id INTEGER NOT NULL DEFAULT 0,
+        created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+    cols = {r["name"] for r in c.execute("PRAGMA table_info(labels)").fetchall()}
+    if "user_id" not in cols:
+        c.execute("ALTER TABLE labels ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0")
     return c
 
 
@@ -61,7 +68,7 @@ def _touch():
 
 def all_rows():
     with _db() as c:
-        return [dict(r) for r in c.execute("SELECT id,lat,lon,label,ver FROM labels ORDER BY id")]
+        return [dict(r) for r in c.execute("SELECT id,lat,lon,label,ver,user_id FROM labels ORDER BY id")]
 
 
 def load_usable():
@@ -83,37 +90,47 @@ def counts():
     return out
 
 
-def _insert(lat, lon, label, feat, ver=FEAT_VERSION):
+def _insert(lat, lon, label, feat, ver=FEAT_VERSION, user_id=0):
     with _lock, _db() as c:
-        cur = c.execute("INSERT INTO labels(lat,lon,label,feat,ver) VALUES(?,?,?,?,?)",
-                        (lat, lon, label, json.dumps(feat), ver))
+        cur = c.execute("INSERT INTO labels(lat,lon,label,feat,ver,user_id) VALUES(?,?,?,?,?,?)",
+                        (lat, lon, label, json.dumps(feat), ver, int(user_id or 0)))
     _touch()
     return cur.lastrowid
 
 
-def add_label(lat, lon, label):
+def add_label(lat, lon, label, user_id=0):
     if label not in CLASSES:
-        raise ValueError(f"unknown label {label}")
+        raise ValueError(f"Unknown label {label}")
     fv = feature_from_points([(lat, lon)])[0]
     if fv is None:
-        raise ValueError("no embedding data at this location")
-    return _insert(lat, lon, label, fv)
+        raise ValueError("No satellite embedding data at this location")
+    return _insert(lat, lon, label, fv, user_id=user_id)
 
 
-def update_label(lid, label):
+def update_label(lid, label, actor_id=None, is_admin=False):
     if label not in CLASSES:
-        raise ValueError(f"unknown label {label}")
+        raise ValueError(f"Unknown label {label}")
     with _lock, _db() as c:
-        n = c.execute("UPDATE labels SET label=? WHERE id=?", (label, lid)).rowcount
+        row = c.execute("SELECT user_id FROM labels WHERE id=?", (lid,)).fetchone()
+        if not row:
+            return "not_found"
+        if not is_admin and actor_id is not None and row["user_id"] != actor_id:
+            return "forbidden"
+        c.execute("UPDATE labels SET label=? WHERE id=?", (label, lid))
     _touch()
-    return n > 0
+    return "ok"
 
 
-def delete_label(lid):
+def delete_label(lid, actor_id=None, is_admin=False):
     with _lock, _db() as c:
-        n = c.execute("DELETE FROM labels WHERE id=?", (lid,)).rowcount
+        row = c.execute("SELECT user_id FROM labels WHERE id=?", (lid,)).fetchone()
+        if not row:
+            return "not_found"
+        if not is_admin and actor_id is not None and row["user_id"] != actor_id:
+            return "forbidden"
+        c.execute("DELETE FROM labels WHERE id=?", (lid,))
     _touch()
-    return n > 0
+    return "ok"
 
 
 def reindex():
@@ -224,26 +241,25 @@ def apply(report, look):
     stale = stale_count()
     if stale:
         report["flags"].append({"level": "info", "title": f"{stale} labeled spots use an old feature recipe",
-                                "detail": "Open Teach the AI and press Reindex labels so they are used again."})
+                                "detail": "An admin can reindex labels so they are used again."})
     if not look:
-        report["flags"].append({"level": "info", "title": "Lookalike model not trained yet",
-                                "detail": "Label at least 2 spots per class on the map to enable AI lookalike risk."})
+        report["flags"].append({"level": "info", "title": "Pattern AI needs more examples",
+                                "detail": "Label at least 2 spots per group on the map to turn on AI pattern matching."})
         return report
     name, pts, risky = CLASSES[look["best"]]
     pct = f"{look['best_sim'] * 100:.0f}%"
     if risky and look["strong"]:
         report["flags"].insert(0, {
-            "level": "high" if pts >= 40 else "medium", "title": f"AlphaEarth lookalike: resembles {name}",
-            "detail": f"Embedding trajectory 2017 to 2024 is {pct} similar to labeled examples of this type "
-                      f"({look['n_labels']} labeled spots). A screening signal, not proof."})
+            "level": "high" if pts >= 40 else "medium", "title": f"Pattern match: looks like {name.lower()}",
+            "detail": f"Satellite history from 2017 to 2024 is {pct} similar to {look['n_labels']} labeled spots of this type. Treat this as an early check, not proof."})
         report["risk"] = min(100, report["risk"] + pts)
     elif look["best"] == "clean" and look["strong"]:
-        report["flags"].append({"level": "info", "title": "AlphaEarth lookalike: resembles clean plots",
-                                "detail": f"{pct} similar to labeled problem free plots."})
+        report["flags"].append({"level": "info", "title": "Pattern match: looks like clean plots",
+                                "detail": f"About {pct} similar to labeled problem free plots."})
         report["risk"] = max(0, report["risk"] - 10)
     elif look["best"] == "hotspot" and look["strong"]:
         report["growth"] = "fast"
-        report["flags"].append({"level": "info", "title": "AlphaEarth lookalike: resembles an area that boomed",
-                                "detail": f"{pct} similar to labeled hotspot areas."})
+        report["flags"].append({"level": "info", "title": "Pattern match: looks like a fast growing area",
+                                "detail": f"About {pct} similar to labeled hotspot areas."})
     report["verdict"] = verdict_for(report["risk"])
     return report

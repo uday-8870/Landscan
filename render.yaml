@@ -13,3 +13,7 @@ services:
         value: landscan-513009
       - key: EE_SERVICE_ACCOUNT_JSON
         sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: LANDSCAN_ADMIN_EMAIL
+        sync: false

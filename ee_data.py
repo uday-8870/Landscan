@@ -19,6 +19,9 @@ def ee_ready():
     global _ready
     if _ready is not None:
         return _ready
+    if os.environ.get("LANDSCAN_DEMO_MODE", "").strip().lower() in ("1", "true", "yes"):
+        _ready = False
+        return _ready
     try:
         import base64
         import glob
@@ -79,28 +82,46 @@ def area_m2(spec):
 
 def norm_spec(lat=None, lon=None, radius=100, polygon=None):
     """Validate and normalise a plot. polygon is [[lon, lat], ...]."""
-    if polygon:
-        ring = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in polygon]
+    if polygon is not None:
+        if len(polygon) > 500:
+            raise ValueError("Polygon has too many points, maximum is 500")
+        ring = []
+        for p in polygon:
+            if not isinstance(p, (list, tuple)) or len(p) < 2:
+                raise ValueError("Each polygon point needs longitude and latitude")
+            x, y = float(p[0]), float(p[1])
+            if not (math.isfinite(x) and math.isfinite(y)):
+                raise ValueError("Polygon coordinates must be valid numbers")
+            ring.append([round(x, 6), round(y, 6)])
+        if len(ring) < 3:
+            raise ValueError("Polygon needs at least 3 points")
         if ring[0] != ring[-1]:
             ring.append(ring[0])
         if len(ring) < 4:
-            raise ValueError("polygon needs at least 3 points")
+            raise ValueError("Polygon needs at least 3 points")
         for x, y in ring:
             if not (-180 <= x <= 180 and -90 <= y <= 90):
-                raise ValueError("polygon coordinates must be [lon, lat]")
+                raise ValueError("Polygon coordinates must be valid longitude and latitude")
         pts = ring[:-1]
         spec = {"polygon": ring, "radius": None,
                 "lon": round(sum(p[0] for p in pts) / len(pts), 6),
                 "lat": round(sum(p[1] for p in pts) / len(pts), 6)}
     else:
         if lat is None or lon is None:
-            raise ValueError("lat/lon or polygon required")
-        spec = {"polygon": None, "lat": round(float(lat), 5), "lon": round(float(lon), 5), "radius": float(radius)}
+            raise ValueError("Latitude and longitude or a polygon boundary are required")
+        lat_f, lon_f, rad_f = float(lat), float(lon), float(radius)
+        if not (math.isfinite(lat_f) and math.isfinite(lon_f) and math.isfinite(rad_f)):
+            raise ValueError("Coordinates and radius must be valid numbers")
+        if not (-90 <= lat_f <= 90 and -180 <= lon_f <= 180):
+            raise ValueError("Coordinates are out of valid range")
+        if not (20 <= rad_f <= 1000):
+            raise ValueError("Radius must be between 20 and 1000 meters")
+        spec = {"polygon": None, "lat": round(lat_f, 5), "lon": round(lon_f, 5), "radius": rad_f}
     spec["area_m2"] = area_m2(spec)
     if spec["area_m2"] > MAX_AREA_M2:
-        raise ValueError(f"plot too large ({spec['area_m2'] / 1e6:.1f} km2, max {MAX_AREA_M2 / 1e6:.0f} km2)")
+        raise ValueError(f"Plot is too large, maximum area is {MAX_AREA_M2 / 1e6:.0f} sq km")
     if spec["area_m2"] < 1:
-        raise ValueError("plot has no area")
+        raise ValueError("Plot area is too small")
     return spec
 
 

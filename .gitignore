@@ -3,6 +3,11 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
+.env.*
+.session_secret
+*.db
+*.db-wal
+*.db-shm
 landscan-513009-*.json
 *service-account*.json
 ee-key.json

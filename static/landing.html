@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LandScan, Check any land plot before you buy</title>
+<meta name="description" content="Check land plots using 8 years of satellite records for water buffers, flood exposure, slope, and land cover history.">
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    backdrop-filter: blur(12px);
+    background: rgba(15, 20, 24, 0.82);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-inner, .container {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 0 22px;
+  }
+  .nav-inner {
+    height: 66px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    font-size: 14px;
+  }
+  .nav-links a {
+    color: var(--mut);
+    font-weight: 500;
+    transition: color 160ms var(--ease);
+  }
+  .nav-links a:hover {
+    color: var(--txt);
+    text-decoration: none;
+  }
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hero {
+    padding: 64px 0 48px;
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 36px;
+    align-items: center;
+  }
+  .hero h1 {
+    font-size: clamp(32px, 4.4vw, 48px);
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    margin: 16px 0 14px;
+  }
+  .hero-lead {
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--mut);
+    max-width: 540px;
+    margin: 0 0 24px;
+  }
+  .hero-cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .trust-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--mut);
+  }
+  .trust-row span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .preview-card {
+    padding: 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .preview-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .preview-tabs button {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--mut);
+    font: 600 12px/1 'Inter', system-ui, sans-serif;
+    cursor: pointer;
+    transition: all 160ms var(--ease);
+  }
+  .preview-tabs button.on {
+    background: var(--acc-bg);
+    border-color: rgba(90, 169, 255, 0.45);
+    color: var(--acc);
+  }
+  .verdict-box {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .verdict-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .verdict-title {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .bar-track {
+    height: 8px;
+    border-radius: 999px;
+    background: #10161b;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 460ms var(--ease), background-color 260ms var(--ease);
+  }
+  .p-flag {
+    border-left: 3px solid var(--acc);
+    background: var(--panel-2);
+    border-radius: 0 10px 10px 0;
+    padding: 9px 12px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .p-flag b { display: block; margin-bottom: 2px; }
+  .p-flag.high { border-color: var(--hi); }
+  .p-flag.medium { border-color: var(--med); }
+  .p-flag.low { border-color: var(--lo); }
+  .p-tl {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    margin-top: 10px;
+    text-align: center;
+    font-size: 11px;
+  }
+  .p-tl div {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 2px;
+  }
+  .p-tl .big {
+    border-color: var(--med);
+  }
+  .sec {
+    padding: 54px 0;
+    border-top: 1px solid rgba(38, 49, 58, 0.55);
+  }
+  .sec-head {
+    max-width: 620px;
+    margin-bottom: 28px;
+  }
+  .sec-head h2 {
+    font-size: 28px;
+    letter-spacing: -0.02em;
+    margin: 0 0 8px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .feat-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    transition: transform 200ms var(--ease), border-color 200ms var(--ease);
+  }
+  .feat-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-bright);
+  }
+  .step-num {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--acc-bg);
+    color: var(--acc);
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .feat-card h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+  .feat-card p {
+    margin: 0;
+    color: var(--mut);
+    font-size: 14px;
+  }
+  .trust-banner {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 26px;
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 24px;
+    align-items: center;
+  }
+  .footer {
+    border-top: 1px solid var(--line);
+    padding: 28px 0 40px;
+    color: var(--mut);
+    font-size: 13px;
+  }
+  .footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+  .footer-links {
+    display: flex;
+    gap: 18px;
+  }
+  .footer-links a {
+    color: var(--mut);
+  }
+  @media (max-width: 900px) {
+    .hero, .grid-3, .trust-banner { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body class="sat-backdrop">
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5aa9ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+            <circle cx="12" cy="11" r="2.5" stroke="#4cc38a"></circle>
+          </svg>
+        </span>
+        <span>LandScan</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#how">How it works</a>
+        <a href="#checks">What we check</a>
+        <a href="#safety">Safety and limits</a>
+      </nav>
+      <div class="nav-actions" id="navActions">
+        <a class="btn btn-ghost" href="/login">Sign in</a>
+        <a class="btn btn-primary" href="/signup">Create free account</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="stagger">
+        <span class="pill pill-acc">Satellite plot screening from 2017 to 2024</span>
+        <h1>Know what happened on the land before you buy it</h1>
+        <p class="hero-lead">
+          Drop a pin, draw your exact plot lines, or upload a boundary file.
+          LandScan checks water buffers, flood height, ground slope, and 8 years of land changes in seconds.
+        </p>
+        <div class="hero-cta" id="heroCta">
+          <a class="btn btn-primary" href="/signup">Start checking plots</a>
+          <a class="btn btn-ghost" href="/login">Sign in</a>
+        </div>
+        <div class="trust-row">
+          <span>Clear everyday language</span>
+          <span>Save plots to your account</span>
+          <span>One click PDF report</span>
+        </div>
+      </div>
+
+      <div class="preview-card stagger" style="animation-delay:90ms">
+        <div class="preview-tabs" role="tablist" aria-label="Sample plot previews">
+          <button class="on" data-sample="lake">Lake buffer plot</button>
+          <button data-sample="flood">Low flood zone</button>
+          <button data-sample="clean">Clean farm plot</button>
+        </div>
+        <div id="sampleView"></div>
+      </div>
+    </section>
+
+    <section class="sec" id="how">
+      <div class="sec-head">
+        <h2>How it works in three quick steps</h2>
+        <p class="mut">No complex GIS software required. Everything runs inside your browser in plain language.</p>
+      </div>
+      <div class="grid-3">
+        <div class="feat-card stagger" style="animation-delay:40ms">
+          <div class="step-num">1</div>
+          <h3>Pick or draw your plot</h3>
+          <p>Search any address or paste latitude and longitude. Click the map for a quick circle or draw the exact shape.</p>
+        </div>
+        <div class="feat-card stagger" style="animation-delay:100ms">
+          <div class="step-num">2</div>
+          <h3>Check satellite history</h3>
+          <p>LandScan scans water rings, drainage elevation, monsoon radar wetness, and yearly satellite shifts from 2017 to 2024.</p>
+        </div>
+        <div class="feat-card stagger" style="animation-delay:160ms">
+          <div class="step-num">3</div>
+          <h3>Save and share your PDF</h3>
+          <p>Save the check to your private account history and export a clean PDF report with before and after images.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="checks">
+      <div class="sec-head">
+        <h2>What every plot check covers</h2>
+        <p class="mut">Each check combines public earth observation layers into simple risk findings you can actually read.</p>
+      </div>
+      <div class="grid-3">
+        <div class="feat-card">
+          <h3>Lake and water buffers</h3>
+          <p>Checks historical surface water right on the plot, within 30 meters, and within 300 meters to spot possible buffer issues.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Drainage height</h3>
+          <p>Measures how high the ground sits above the nearest natural drain so you spot low spots prone to rain buildup.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Monsoon radar wetness</h3>
+          <p>Compares rainy season radar scans against dry months to catch standing water that hides under clouds.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Slope and low terrain</h3>
+          <p>Flags steep hillsides that need retaining walls and plots that sit noticeably lower than surrounding land.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Land use shifts</h3>
+          <p>Tracks whether crops or open land turned into buildings so you know when to ask for conversion approvals.</p>
+        </div>
+        <div class="feat-card">
+          <h3>Pattern match AI</h3>
+          <p>Learns from your own verified spots on the map to warn when a new plot shares the same 8 year pattern.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="safety">
+      <div class="trust-banner">
+        <div>
+          <span class="pill pill-lo" style="margin-bottom:10px">Built for clarity and safety</span>
+          <h2 style="margin:0 0 10px">Honest limits and protected accounts</h2>
+          <p class="mut" style="margin:0 0 10px">
+            LandScan is a fast early screening tool, not legal title advice. Always confirm official survey records, local lake limits, and visit the land in person.
+          </p>
+          <p class="mut" style="margin:0">
+            Your saved plots and custom labels stay tied to your signed in account with encrypted passwords, private sessions, and verified file checks.
+          </p>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px">
+          <a class="btn btn-primary btn-block" href="/signup">Create your free account</a>
+          <a class="btn btn-ghost btn-block" href="/login">Sign in to existing account</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>LandScan, Satellite land due diligence</div>
+      <div class="footer-links">
+        <a href="/privacy">Privacy policy</a>
+        <a href="/terms">Terms of use</a>
+        <a href="/login">Sign in</a>
+        <a href="/signup">Sign up</a>
+      </div>
+    </div>
+  </footer>
+
+<script>
+const SAMPLES = {
+  lake: {
+    verdict: 'HIGH', color: 'var(--hi)', score: 75, growth: 'fast',
+    flags: [
+      { level: 'high', title: 'Within 30 m of permanent water', detail: 'Permanent water touches the 30 m ring around the plot. Confirm local buffer rules before buying.' },
+      { level: 'medium', title: 'Farm land changed to built up area', detail: 'Check for official land use change approval for this survey number.' }
+    ],
+    tl: [
+      ['2017','water',0],['2018','crops',1],['2019','crops',0],['2020','bare',1],
+      ['2021','bare',0],['2022','built',0],['2023','built',0],['2024','built',0]
+    ]
+  },
+  flood: {
+    verdict: 'MEDIUM', color: 'var(--med)', score: 42, growth: 'moderate',
+    flags: [
+      { level: 'medium', title: 'Very close to drainage level, 1.4 m high', detail: 'Plot sits near drainage level with higher risk of waterlogging in heavy rain.' },
+      { level: 'medium', title: 'Radar shows monsoon standing water', detail: 'Satellite radar detected wet ground on 38% of monsoon passes.' }
+    ],
+    tl: [
+      ['2017','grass',0],['2018','grass',0],['2019','crops',0],['2020','crops',0],
+      ['2021','bare',1],['2022','bare',0],['2023','built',0],['2024','built',0]
+    ]
+  },
+  clean: {
+    verdict: 'LOW', color: 'var(--lo)', score: 10, growth: 'moderate',
+    flags: [
+      { level: 'low', title: 'No permanent water nearby', detail: 'No surface water found on the plot or inside the 300 m surrounding zone.' },
+      { level: 'low', title: 'Healthy elevation and gentle slope', detail: 'Ground sits well above drainage level with a gentle 2 degree slope.' }
+    ],
+    tl: [
+      ['2017','crops',0],['2018','crops',0],['2019','crops',0],['2020','crops',0],
+      ['2021','crops',0],['2022','crops',0],['2023','crops',0],['2024','crops',0]
+    ]
+  }
+};
+
+function renderSample(key) {
+  const s = SAMPLES[key];
+  document.querySelectorAll('.preview-tabs button').forEach(b => b.classList.toggle('on', b.dataset.sample === key));
+  document.getElementById('sampleView').innerHTML = `
+    <div class="verdict-box">
+      <div class="verdict-top">
+        <div class="verdict-title" style="color:${s.color}">${s.verdict} risk, ${s.score} out of 100</div>
+        <span class="pill">Growth: ${s.growth}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${s.score}%; background:${s.color}"></div></div>
+    </div>
+    ${s.flags.map(f => `<div class="p-flag ${f.level}"><b>${f.title}</b><span class="mut">${f.detail}</span></div>`).join('')}
+    <div class="mut" style="font-size:12px; margin-top:10px">Land cover history from 2017 to 2024</div>
+    <div class="p-tl">
+      ${s.tl.map(([yr, cov, big]) => `<div class="${big ? 'big' : ''}"><b>${yr}</b><br><span class="mut">${cov}</span></div>`).join('')}
+    </div>
+  `;
+}
+
+document.querySelectorAll('.preview-tabs button').forEach(b => {
+  b.addEventListener('click', () => renderSample(b.dataset.sample));
+});
+renderSample('lake');
+
+fetch('/api/auth/me').then(r => {
+  if (!r.ok) return;
+  document.getElementById('navActions').innerHTML = '<a class="btn btn-primary" href="/app">Open workspace</a>';
+  document.getElementById('heroCta').innerHTML = '<a class="btn btn-primary" href="/app">Open your workspace</a>';
+}).catch(() => {});
+</script>
+</body>
+</html>
