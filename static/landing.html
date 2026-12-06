@@ -251,7 +251,15 @@
   .film-yr {
     font-family: var(--font-mono);
     font-size: 10px;
+    font-weight: 600;
     color: var(--ink);
+  }
+  .film-cov {
+    font-size: 9.5px;
+    line-height: 1.15;
+    color: var(--ink-mut);
+    margin-top: 2px;
+    text-transform: capitalize;
   }
 
   /* Document sections */
@@ -705,6 +713,7 @@ function renderSample(key) {
         <div class="film-cell" title="${yr}: ${cov}">
           <div class="film-swatch" style="background:${COVER_COL[cov] || '#8C887B'}"></div>
           <div class="film-yr">${yr.slice(2)}</div>
+          <div class="film-cov">${cov}</div>
         </div>`).join('')}
     </div>
   `;

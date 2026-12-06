@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import auth
 import ee_data
+import hyderabad
 import logic
 import model
 import pdf
@@ -208,6 +209,7 @@ def make_report(spec, owner_id: int):
     raw = hit["raw"]
     rep = logic.build(raw)
     rep = model.apply(rep, model.predict(feature_from_raw(raw)))
+    rep = hyderabad.apply(rep, hyderabad.check(spec))
     rep["rid"] = rid
     return rep
 

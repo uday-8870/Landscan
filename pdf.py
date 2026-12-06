@@ -145,6 +145,27 @@ def make(rep, label="", thumbs=None):
     s.append(KeepTogether([Paragraph("Water", h2), _table(water_rows, [110 * mm, 64 * mm])]))
     s.append(KeepTogether([Paragraph("Terrain", h2), _table(terrain_rows, [110 * mm, 64 * mm])]))
 
+    hyd = rep.get("hyderabad")
+    if hyd and hyd.get("in_hmda") and hyd.get("available"):
+        lakes = hyd.get("lakes") or []
+        dis = hyd.get("disappeared") or []
+        streams = hyd.get("streams") or []
+        top_lake = f"{xml_escape(lakes[0]['name'])}, {lakes[0]['dist_m']:.0f} m" if lakes else "None within 350 m"
+        buf_rule = f"{lakes[0]['buffer_m']} m GO 168 buffer" if lakes else "n/a"
+        lake_st = xml_escape(lakes[0]["status_2023"]) if lakes else "n/a"
+        dis_txt = f"{dis[0]['dist_m']:.0f} m away, {dis[0]['area_acres']:.1f} ac" if dis else "None within 150 m"
+        str_txt = f"{streams[0]['dist_m']:.0f} m away" if streams else "None within 120 m"
+        hyd_rows = [
+            ["HYDERABAD TGRAC RECORD", "VALUE"],
+            ["Jurisdiction", xml_escape(str(hyd.get("jurisdiction") or "HMDA"))],
+            ["Village and mandal", xml_escape(f"{hyd.get('village') or 'n/a'}, {hyd.get('mandal') or 'n/a'}")],
+            ["Nearest HMDA water body", top_lake],
+            ["Buffer rule and 2023 status", f"{buf_rule}, {lake_st}"],
+            ["Historical disappeared tank", dis_txt],
+            ["Nearby stream or nala", str_txt],
+        ]
+        s.append(KeepTogether([Paragraph("Hyderabad HMDA water record", h2), _table(hyd_rows, [85 * mm, 89 * mm])]))
+
     s.append(KeepTogether([
         Paragraph("Land use history, 2017 to 2024", h2),
         _table(

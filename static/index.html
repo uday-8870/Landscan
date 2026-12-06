@@ -431,7 +431,18 @@
   .film-yr {
     font-family: var(--font-mono);
     font-size: 10px;
+    font-weight: 600;
     color: var(--ink);
+  }
+  .film-cov {
+    font-size: 9.5px;
+    line-height: 1.15;
+    color: var(--ink-mut);
+    margin-top: 2px;
+    text-transform: capitalize;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .act-row {
@@ -795,6 +806,7 @@ $('toolPoly').addEventListener('click', () => {
 });
 
 const dots = L.layerGroup().addTo(map);
+const hydLayer = L.layerGroup().addTo(map);
 let plot = null, shape = null, teachPin = null, radius = 100, seq = 0, activeAbort = null;
 const inCheck = () => $('p1').style.display !== 'none';
 
@@ -803,7 +815,10 @@ function updateHeaderMeta(title, lat, lon) {
   $('hdrCoords').textContent = lat != null && lon != null ? `${lat.toFixed(5)} N, ${lon.toFixed(5)} E` : 'NO PLOT SELECTED';
 }
 
-function clearShape() { if (shape) { map.removeLayer(shape); shape = null; } }
+function clearShape() {
+  if (shape) { map.removeLayer(shape); shape = null; }
+  hydLayer.clearLayers();
+}
 function setCircle(ll) {
   plot = { type: 'circle', lat: ll.lat, lon: ll.lng };
   clearShape();
@@ -978,20 +993,51 @@ async function run() {
   }
 }
 
+function renderHydMap(hyd) {
+  hydLayer.clearLayers();
+  if (!hyd || !hyd.in_hmda || !hyd.available) return;
+  (hyd.lakes || []).forEach(lk => {
+    (lk.rings || []).forEach(ring => {
+      const latlngs = ring.map(([x, y]) => [y, x]);
+      L.polygon(latlngs, { color: '#5D7D8C', weight: 1.8, fillColor: '#5D7D8C', fillOpacity: 0.22 })
+        .bindPopup(`<b>${esc(lk.name)}</b><br>${lk.area_acres} ac &middot; ${esc(lk.status_2023)}<br>${lk.buffer_m} m buffer rule`)
+        .addTo(hydLayer);
+    });
+  });
+  (hyd.disappeared || []).forEach(dis => {
+    (dis.rings || []).forEach(ring => {
+      const latlngs = ring.map(([x, y]) => [y, x]);
+      L.polygon(latlngs, { color: '#A8432F', weight: 1.5, dashArray: '4 4', fillColor: '#A8432F', fillOpacity: 0.14 })
+        .bindPopup(`<b>Historical disappeared tank</b><br>${dis.area_acres} ac`)
+        .addTo(hydLayer);
+    });
+  });
+  (hyd.streams || []).forEach(st => {
+    (st.paths || []).forEach(path => {
+      const latlngs = path.map(([x, y]) => [y, x]);
+      L.polyline(latlngs, { color: '#5D7D8C', weight: 1.5, dashArray: '3 3' }).addTo(hydLayer);
+    });
+  });
+}
+
 function render(d) {
   updateHeaderMeta(d.polygon ? 'Drawn boundary' : `Radius plot, ${Math.round(d.radius || radius)} m`, d.lat, d.lon);
+  renderHydMap(d.hyderabad);
   const colVar = d.verdict === 'HIGH' ? 'var(--risk-high)' : d.verdict === 'MEDIUM' ? 'var(--risk-med)' : 'var(--risk-low)';
 
   const flags = d.flags.map((f, idx) =>
     `<div class="finding-row ${esc(f.level)}" style="animation-delay:${idx * 35}ms"><b>${esc(f.title)}</b><span class="mut">${esc(f.detail)}</span></div>`
   ).join('');
 
+  const COVER_LABEL = { flooded_veg: 'flooded', unknown: 'n/a' };
   const tl = d.timeline.map((t, i) => {
     const s = d.steps[i - 1];
     const cov = String(t.cover || 'unknown');
+    const shortCov = COVER_LABEL[cov] || cov;
     return `<div class="film-cell ${s && s.big ? 'big' : ''}" title="${t.year}: ${esc(cov)}, ${Math.round((t.share || 0) * 100)}%">
       <div class="film-swatch" style="background:${COVER_COL[cov] || '#8C887B'}"></div>
       <div class="film-yr">${String(t.year).slice(2)}</div>
+      <div class="film-cov">${esc(shortCov)}</div>
     </div>`;
   }).join('');
 
@@ -1020,6 +1066,40 @@ function render(d) {
        </table>`
     : `<div class="mut" style="font-size:13px">Needs at least 2 labeled spots in two groups under Teach AI before matching activates.</div>`;
 
+  const hyd = d.hyderabad;
+  let hydHtml = '';
+  if (hyd && hyd.in_hmda) {
+    if (!hyd.available) {
+      hydHtml = `<div class="sec-block"><div class="mono-label sec-block-title">Hyderabad HMDA water record</div><div class="mut" style="font-size:13px">${esc(hyd.note || 'TGRAC server unavailable.')}</div></div>`;
+    } else {
+      const lakes = hyd.lakes || [];
+      const dis = hyd.disappeared || [];
+      const streams = hyd.streams || [];
+      const topLake = lakes.length ? `${esc(lakes[0].name)}, ${lakes[0].dist_m.toFixed(0)} m` : 'None within 350 m';
+      const bufRule = lakes.length ? `${lakes[0].buffer_m} m, ${lakes[0].area_ha} ha` : 'n/a';
+      const lakeStatus = lakes.length ? esc(lakes[0].status_2023) : 'n/a';
+      const disTxt = dis.length ? `${dis[0].dist_m.toFixed(0)} m, ${dis[0].area_acres} ac` : 'None within 150 m';
+      const strTxt = streams.length ? `${streams[0].dist_m.toFixed(0)} m away` : 'None within 120 m';
+      const locTxt = [hyd.village, hyd.mandal].filter(Boolean).join(', ') || 'n/a';
+      hydHtml = `
+        <div class="sec-block">
+          <div class="mono-label sec-block-title">Hyderabad HMDA water record</div>
+          <table class="ev">
+            <tr><td>Jurisdiction</td><td>${esc(hyd.jurisdiction || 'HMDA')}</td></tr>
+            <tr><td>Village and mandal</td><td>${esc(locTxt)}</td></tr>
+            <tr><td>Nearest HMDA water body</td><td>${topLake}</td></tr>
+            <tr><td>GO 168 buffer rule</td><td>${bufRule}</td></tr>
+            <tr><td>TGRAC 2023 status</td><td>${lakeStatus}</td></tr>
+            <tr><td>Historical disappeared tank</td><td>${disTxt}</td></tr>
+            <tr><td>Nearby stream or nala</td><td>${strTxt}</td></tr>
+          </table>
+          <div style="border-left:3px solid var(--ochre); padding-left:10px; font-size:12px; margin-top:8px" class="mut">
+            Source: Telangana TGRAC HMDA GIS layers. Confirm final FTL pillars on lakes.hmda.gov.in and survey numbers on Bhu Bharathi.
+          </div>
+        </div>`;
+    }
+  }
+
   $('out').innerHTML = `
     ${d.demo ? '<div class="alert-box alert-warn">Sample mode. Earth Engine is disconnected here, so readings are simulated.</div>' : ''}
     <div class="res-head">
@@ -1044,6 +1124,8 @@ function render(d) {
       <div class="mono-label sec-block-title">Terrain</div>
       <table class="ev">${terrainRows}</table>
     </div>
+
+    ${hydHtml}
 
     <div class="sec-block">
       <div class="mono-label sec-block-title">Land use history &middot; 2017 to 2024</div>
