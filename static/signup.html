@@ -12,102 +12,116 @@
     flex-direction: column;
   }
   .auth-top {
-    padding: 18px 24px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper);
+  }
+  .auth-top-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 64px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    max-width: 1120px;
-    width: 100%;
-    margin: 0 auto;
   }
   .auth-main {
     flex: 1;
     display: grid;
     place-items: center;
-    padding: 20px;
+    padding: 28px 20px;
   }
-  .auth-shell {
+  .ledger {
     width: 100%;
     max-width: 440px;
     padding: 28px;
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
   }
-  .auth-shell h1 {
-    font-size: 24px;
-    margin: 0 0 6px;
-    letter-spacing: -0.02em;
+  .ledger h1 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 34px;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    margin: 6px 0 8px;
   }
-  .auth-sub {
-    color: var(--mut);
+  .ledger-sub {
+    color: var(--ink-mut);
     font-size: 14px;
     margin: 0 0 22px;
   }
   .pw-toggle {
     position: absolute;
-    right: 10px;
+    right: 8px;
     top: 50%;
     transform: translateY(-50%);
     background: transparent;
     border: 0;
-    color: var(--mut);
-    font: 600 12px/1 'Inter', system-ui, sans-serif;
+    color: var(--ink-mut);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     cursor: pointer;
     padding: 6px 8px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
   .pw-toggle:hover {
-    color: var(--txt);
-    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
   }
   .strength-bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
+    gap: 4px;
     margin-top: 8px;
   }
   .strength-seg {
-    height: 5px;
-    border-radius: 999px;
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
+    height: 3px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
   }
   .strength-note {
     font-size: 12px;
-    color: var(--mut);
+    color: var(--ink-mut);
     margin-top: 6px;
   }
-  .auth-foot {
-    margin-top: 18px;
-    text-align: center;
-    font-size: 13px;
-    color: var(--mut);
-  }
   .terms-note {
-    margin-top: 12px;
+    margin-top: 14px;
     font-size: 12px;
-    color: var(--mut);
-    text-align: center;
+    color: var(--ink-mut);
+  }
+  .auth-foot {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+    font-size: 13px;
+    color: var(--ink-mut);
   }
 </style>
 </head>
-<body class="sat-backdrop">
+<body class="paper-bg">
   <header class="auth-top">
-    <a class="brand" href="/">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5aa9ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
-          <circle cx="12" cy="11" r="2.5" stroke="#4cc38a"></circle>
-        </svg>
-      </span>
-      <span>LandScan</span>
-    </a>
-    <a class="btn btn-ghost" href="/">Back to home</a>
+    <div class="auth-top-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="4 6 10 3 20 7 15 20 5 17"></polygon>
+            <circle cx="12" cy="11" r="2" stroke="#B8862F"></circle>
+          </svg>
+        </span>
+        <span>LandScan</span>
+      </a>
+      <a class="btn btn-subtle" href="/" style="min-height:38px; padding:0 14px; font-size:13px">Back to home</a>
+    </div>
   </header>
 
   <main class="auth-main">
-    <section class="surface-card auth-shell stagger">
+    <section class="ledger fade-up">
+      <div class="mono-label">New registration</div>
       <h1>Create your account</h1>
-      <p class="auth-sub">Start checking plots, saving your reports, and training your own pattern markers.</p>
+      <p class="ledger-sub">Start checking plots, saving your records, and building local pattern markers.</p>
 
       <div id="errBox" class="alert-box alert-err" style="display:none" role="alert"></div>
 
@@ -144,7 +158,7 @@
         By creating an account, you agree to our <a href="/terms">Terms of use</a> and <a href="/privacy">Privacy policy</a>.
       </div>
       <div class="auth-foot">
-        Already have an account? <a href="/login">Sign in</a>
+        Already registered? <a href="/login">Sign in</a>
       </div>
     </section>
   </main>
@@ -171,7 +185,7 @@ function scorePassword(v) {
 $('password').addEventListener('input', () => {
   const val = $('password').value;
   const sc = scorePassword(val);
-  const colors = ['', 'var(--hi)', 'var(--med)', 'var(--acc)', 'var(--lo)'];
+  const colors = ['', 'var(--risk-high)', 'var(--risk-med)', 'var(--moss)', 'var(--risk-low)'];
   const labels = [
     'Use at least 8 characters including a letter and a number.',
     'Too short or simple. Add more characters and numbers.',
@@ -181,8 +195,8 @@ $('password').addEventListener('input', () => {
   ];
   for (let i = 1; i <= 4; i++) {
     const seg = $('s' + i);
-    seg.style.background = i <= sc ? colors[sc] : 'var(--panel-2)';
-    seg.style.borderColor = i <= sc ? colors[sc] : 'var(--line)';
+    seg.style.background = i <= sc ? colors[sc] : 'var(--paper)';
+    seg.style.borderColor = i <= sc ? colors[sc] : 'var(--rule)';
   }
   $('pwHint').textContent = labels[sc];
 });

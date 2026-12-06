@@ -1,4 +1,4 @@
-"""Due diligence PDF report with before and after satellite thumbnails."""
+"""Survey office PDF due diligence report with before and after satellite thumbnails."""
 import io
 from datetime import date
 from xml.sax.saxutils import escape as xml_escape
@@ -7,102 +7,188 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import HRFlowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-COL = {"HIGH": "#B3261E", "MEDIUM": "#B26A00", "LOW": "#1B7F3B"}
-LVL = {"high": "#B3261E", "medium": "#B26A00", "info": "#37474F"}
-GRID = colors.HexColor("#B0BEC5")
-HEAD = colors.HexColor("#ECEFF1")
+COL = {"HIGH": "#A8432F", "MEDIUM": "#C28A2B", "LOW": "#4F7A4A"}
+LVL = {"high": "#A8432F", "medium": "#C28A2B", "info": "#5E7A5A"}
+INK = colors.HexColor("#1B2420")
+MUT = colors.HexColor("#525E57")
+RULE = colors.HexColor("#C9C0AA")
+PAPER = colors.HexColor("#F4F0E6")
+PAPER_2 = colors.HexColor("#ECE6D8")
 
 
 def _f(v, unit="", nd=0):
     return "n/a" if v is None else f"{v:.{nd}f}{unit}"
 
 
-def _table(rows, widths=None, size=8):
+def _table(rows, widths=None, size=8.5, mono_last=True):
     t = Table(rows, colWidths=widths)
-    t.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), size), ("GRID", (0, 0), (-1, -1), 0.25, GRID),
-                           ("BACKGROUND", (0, 0), (-1, 0), HEAD), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+    styles = [
+        ("FONTNAME", (0, 0), (-1, 0), "Courier-Bold"),
+        ("FONTSIZE", (0, 0), (-1, 0), 7.5),
+        ("TEXTCOLOR", (0, 0), (-1, 0), MUT),
+        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("FONTSIZE", (0, 1), (-1, -1), size),
+        ("TEXTCOLOR", (0, 1), (-1, -1), INK),
+        ("BACKGROUND", (0, 0), (-1, 0), PAPER_2),
+        ("LINEABOVE", (0, 0), (-1, 0), 0.6, RULE),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.4, RULE),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]
+    if mono_last:
+        styles.append(("FONTNAME", (-1, 1), (-1, -1), "Courier"))
+        styles.append(("ALIGN", (-1, 0), (-1, -1), "RIGHT"))
+    t.setStyle(TableStyle(styles))
     return t
+
+
+def _draw_bg(canvas, doc):
+    canvas.saveState()
+    canvas.setFillColor(colors.HexColor("#FAF8F2"))
+    canvas.rect(0, 0, A4[0], A4[1], stroke=0, fill=1)
+    canvas.restoreState()
 
 
 def make(rep, label="", thumbs=None):
     thumbs = thumbs or {}
     safe_label = xml_escape((label or "").strip()[:80])
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
-                            topMargin=15 * mm, bottomMargin=15 * mm, title="Land Due Diligence Report")
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=18 * mm,
+        rightMargin=18 * mm,
+        topMargin=16 * mm,
+        bottomMargin=16 * mm,
+        title="LandScan Survey Report",
+    )
     ss = getSampleStyleSheet()
-    h1 = ParagraphStyle("h1", parent=ss["Title"], fontSize=20, alignment=0, spaceAfter=2)
-    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontSize=11.5, spaceBefore=9, spaceAfter=4)
-    p = ParagraphStyle("p", parent=ss["BodyText"], fontSize=9.5, leading=13)
-    sm = ParagraphStyle("sm", parent=p, fontSize=8, leading=10.5, textColor=colors.HexColor("#555555"))
+    h1 = ParagraphStyle("h1", parent=ss["Title"], fontName="Times-Roman", fontSize=22, leading=26, alignment=0, textColor=INK, spaceAfter=3)
+    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontName="Times-Roman", fontSize=13, leading=16, textColor=INK, spaceBefore=10, spaceAfter=5)
+    p = ParagraphStyle("p", parent=ss["BodyText"], fontName="Helvetica", fontSize=9.5, leading=13.5, textColor=INK)
+    mono = ParagraphStyle("mono", parent=p, fontName="Courier", fontSize=8, leading=11, textColor=MUT)
 
-    kind = "Drawn boundary" if rep.get("polygon") else f"Pin, {rep.get('radius') or 100:.0f} m radius"
-    s = [Paragraph("Land Due Diligence Report", h1),
-         Paragraph(f"{safe_label + ' | ' if safe_label else ''}Lat {rep['lat']:.5f}, Lon {rep['lon']:.5f} | {kind} | "
-                   f"{rep['area_m2']:,.0f} sq m, {rep['area_acres']:.2f} acres | {date.today():%d %b %Y}", sm)]
+    kind = "DRAWN BOUNDARY" if rep.get("polygon") else f"PIN RADIUS {rep.get('radius') or 100:.0f} M"
+    s = [
+        Paragraph("LANDSCAN SURVEY RECORD", mono),
+        Paragraph("Land Due Diligence Report", h1),
+        Paragraph(
+            f"{safe_label + '  |  ' if safe_label else ''}"
+            f"{rep['lat']:.5f} N, {rep['lon']:.5f} E  |  {kind}  |  "
+            f"{rep['area_m2']:,.0f} SQ M, {rep['area_acres']:.2f} AC  |  {date.today():%d %b %Y}".upper(),
+            mono,
+        ),
+        Spacer(1, 5),
+        HRFlowable(width="100%", thickness=0.6, color=RULE),
+        Spacer(1, 7),
+    ]
     if rep["demo"]:
-        s.append(Paragraph("<font color='#B3261E'><b>DEMO DATA, sample check only.</b></font>", p))
+        s.append(Paragraph("<font color='#A8432F'><b>SAMPLE MODE, simulated figures only.</b></font>", p))
 
     vc = COL[rep["verdict"]]
-    s += [Spacer(1, 6), Paragraph(
-        f"<font size=16 color='{vc}'><b>Screening risk: {xml_escape(rep['verdict'])}, {rep['risk']} out of 100</b></font>"
-        f"&nbsp;&nbsp; Area growth: <b>{xml_escape(rep['growth'])}</b>", p)]
+    s += [
+        Paragraph(
+            f"<font face='Times-Bold' size=22 color='{vc}'>{rep['risk']}</font>"
+            f"<font face='Courier' size=9 color='#525E57'>/100</font>&nbsp;&nbsp;&nbsp;"
+            f"<font face='Courier-Bold' size=9.5 color='{vc}'>{xml_escape(rep['verdict'])} RISK</font>"
+            f"&nbsp;&nbsp;&nbsp;<font face='Courier' size=8.5 color='#525E57'>GROWTH {xml_escape(rep['growth']).upper()}</font>",
+            p,
+        ),
+        Spacer(1, 6),
+    ]
 
-    # before / after thumbnails
     ys = sorted(thumbs)
     if ys:
         cells, caps = [], []
         for y in ys:
             cells.append(Image(io.BytesIO(thumbs[y]), width=82 * mm, height=82 * mm))
-            caps.append(Paragraph(f"<b>{y}</b> satellite view, plot outlined in red", sm))
+            caps.append(Paragraph(f"{y} SATELLITE FRAME, PLOT OUTLINED IN OCHRE", mono))
         t = Table([cells, caps], colWidths=[87 * mm] * len(ys))
-        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 1), (-1, 1), 4)]))
         s += [Paragraph("Then and now", h2), t]
 
-    s.append(Paragraph("Key findings", h2))
+    s.append(Paragraph("Findings", h2))
     for f in rep["flags"]:
-        s.append(KeepTogether([Paragraph(f"<font color='{LVL[f['level']]}'><b>{xml_escape(f['level'].upper())}</b></font> "
-                                         f"<b>{xml_escape(f['title'])}</b><br/>{xml_escape(f['detail'])}", p), Spacer(1, 3)]))
+        s.append(
+            KeepTogether([
+                Paragraph(
+                    f"<font face='Courier-Bold' size=8 color='{LVL[f['level']]}'>{xml_escape(f['level'].upper())}</font> "
+                    f"<b>{xml_escape(f['title'])}</b><br/><font color='#525E57'>{xml_escape(f['detail'])}</font>",
+                    p,
+                ),
+                Spacer(1, 4),
+            ])
+        )
 
     ev = rep.get("evidence") or {}
     w = ev.get("water") or {}
     sar = ev.get("sar") or {}
-    rows = [["Evidence", "Value"],
-            ["Plot size", f"{rep['area_m2']:,.0f} sq m, about {ev.get('pixels', 0)} satellite pixels at 10 m"],
-            ["Surface water seen on plot, within 30 m, within 300 m",
-             f"{_f(w.get('on'), '%')} / {_f(w.get('m30'), '%')} / {_f(w.get('m300'), '%')}"],
-            ["Height above nearest drainage", _f(ev.get("hand"), " m", 1)],
-            ["Radar wet share in monsoon vs dry months",
-             f"{_f(sar.get('mon') and sar['mon'] * 100, '%')} / {_f(sar.get('dry') and sar['dry'] * 100, '%')}"
-             if sar else "n/a"],
-            ["Ground slope", _f(ev.get("slope"), " deg", 1)],
-            ["Lower than 1 km surroundings", _f(ev.get("below_surroundings_m"), " m below", 1)]]
-    s.append(KeepTogether([Paragraph("Evidence", h2), _table(rows, [85 * mm, 89 * mm], 8.5)]))
-
-    s.append(KeepTogether([Paragraph("Land cover, 2017 to 2024", h2),
-                           _table([["Year"] + [str(t["year"]) for t in rep["timeline"]],
-                                   ["Cover"] + [str(t["cover"]) for t in rep["timeline"]]], size=7.5)]))
+    water_rows = [
+        ["WATER AND DRAINAGE", "READING"],
+        ["Surface water on plot", _f(w.get("on"), "%")],
+        ["Within 30 m buffer", _f(w.get("m30"), "%")],
+        ["Within 300 m ring", _f(w.get("m300"), "%")],
+        ["Height above nearest drainage", _f(ev.get("hand"), " m", 1)],
+        ["Radar wet share, monsoon vs dry",
+         f"{_f(sar.get('mon') and sar['mon'] * 100, '%')} / {_f(sar.get('dry') and sar['dry'] * 100, '%')}" if sar else "n/a"],
+    ]
+    terrain_rows = [
+        ["TERRAIN AND SCALE", "READING"],
+        ["Plot size", f"{rep['area_m2']:,.0f} sq m, {rep['area_acres']:.2f} ac"],
+        ["Satellite pixels at 10 m", str(ev.get("pixels", 0))],
+        ["Ground slope", _f(ev.get("slope"), " deg", 1)],
+        ["Below 1 km surrounding average", _f(ev.get("below_surroundings_m"), " m", 1)],
+    ]
+    s.append(KeepTogether([Paragraph("Water", h2), _table(water_rows, [110 * mm, 64 * mm])]))
+    s.append(KeepTogether([Paragraph("Terrain", h2), _table(terrain_rows, [110 * mm, 64 * mm])]))
 
     s.append(KeepTogether([
-        Paragraph("Year over year change from satellite embeddings", h2),
-        _table([["Period"] + [f"{x['from']} to {str(x['to'])[2:]}" for x in rep["steps"]],
-                ["Change"] + [("n/a" if x["change"] is None else f"{x['change']:.2f}") + ("*" if x["big"] else "")
-                              for x in rep["steps"]]], size=7.5),
-        Paragraph("* unusually large change compared to this plot's normal yearly drift", sm)]))
+        Paragraph("Land use history, 2017 to 2024", h2),
+        _table(
+            [["YEAR"] + [str(t["year"]) for t in rep["timeline"]],
+             ["Cover"] + [xml_escape(str(t["cover"])) for t in rep["timeline"]]],
+            size=8,
+            mono_last=False,
+        ),
+    ]))
+
+    s.append(KeepTogether([
+        Paragraph("Year over year embedding shift", h2),
+        _table(
+            [["PERIOD"] + [f"{x['from']} to {str(x['to'])[2:]}" for x in rep["steps"]],
+             ["Shift"] + [("n/a" if x["change"] is None else f"{x['change']:.2f}") + ("*" if x["big"] else "") for x in rep["steps"]]],
+            size=8,
+            mono_last=False,
+        ),
+        Spacer(1, 3),
+        Paragraph("* UNUSUALLY LARGE CHANGE COMPARED TO THIS PLOT'S NORMAL YEARLY DRIFT", mono),
+    ]))
 
     look = rep.get("lookalike")
     if look:
-        s += [Paragraph("Pattern match scores", h2),
-              Paragraph(", ".join(f"{xml_escape(str(k))}: {v:.2f}" for k, v in look["scores"].items()) +
-                        f", threshold {look['thresholds']['sim']:.2f}, "
-                        f"{'calibrated' if look['thresholds']['calibrated'] else 'default'}", p)]
+        s += [
+            Paragraph("Pattern match", h2),
+            Paragraph(
+                ", ".join(f"{xml_escape(str(k))}: {v:.2f}" for k, v in look["scores"].items())
+                + f"  |  THRESHOLD {look['thresholds']['sim']:.2f}, "
+                + ("CALIBRATED" if look["thresholds"]["calibrated"] else "DEFAULT"),
+                mono,
+            ),
+        ]
 
-    s += [Spacer(1, 10), Paragraph(
-        "Screening tool built on 10 m satellite data including Google DeepMind AlphaEarth Foundations "
-        "embeddings, Dynamic World, JRC Global Surface Water, Sentinel 1, MERIT Hydro, SRTM, and Sentinel 2. "
-        "This report does not replace a title search, land survey, legal check, or site visit. "
-        "Small plots can include nearby land and water history is not a legal boundary.", sm)]
-    doc.build(s)
+    s += [
+        Spacer(1, 10),
+        HRFlowable(width="100%", thickness=0.6, color=RULE),
+        Spacer(1, 6),
+        Paragraph(
+            "Screening evidence built on 10 m satellite datasets including Google DeepMind AlphaEarth Foundations, "
+            "Dynamic World, JRC Global Surface Water, Sentinel 1, MERIT Hydro, SRTM, and Sentinel 2. "
+            "Does not replace a title search, revenue survey, legal verification, or site inspection.",
+            mono,
+        ),
+    ]
+    doc.build(s, onFirstPage=_draw_bg, onLaterPages=_draw_bg)
     return buf.getvalue()

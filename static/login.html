@@ -12,100 +12,116 @@
     flex-direction: column;
   }
   .auth-top {
-    padding: 18px 24px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper);
+  }
+  .auth-top-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 64px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    max-width: 1120px;
-    width: 100%;
-    margin: 0 auto;
   }
   .auth-main {
     flex: 1;
     display: grid;
     place-items: center;
-    padding: 20px;
+    padding: 28px 20px;
   }
-  .auth-shell {
+  .ledger {
     width: 100%;
-    max-width: 430px;
+    max-width: 420px;
     padding: 28px;
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
   }
-  .auth-shell h1 {
-    font-size: 24px;
-    margin: 0 0 6px;
-    letter-spacing: -0.02em;
+  .ledger h1 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 34px;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    margin: 6px 0 8px;
   }
-  .auth-sub {
-    color: var(--mut);
+  .ledger-sub {
+    color: var(--ink-mut);
     font-size: 14px;
     margin: 0 0 22px;
   }
   .pw-toggle {
     position: absolute;
-    right: 10px;
+    right: 8px;
     top: 50%;
     transform: translateY(-50%);
     background: transparent;
     border: 0;
-    color: var(--mut);
-    font: 600 12px/1 'Inter', system-ui, sans-serif;
+    color: var(--ink-mut);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     cursor: pointer;
     padding: 6px 8px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
   .pw-toggle:hover {
-    color: var(--txt);
-    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
   }
   .divider {
     display: flex;
     align-items: center;
     gap: 12px;
     margin: 18px 0;
-    color: var(--mut);
-    font-size: 12px;
+    color: var(--ink-mut);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
   }
   .divider::before, .divider::after {
     content: "";
     flex: 1;
     height: 1px;
-    background: var(--line);
+    background: var(--rule);
   }
   .auth-foot {
     margin-top: 18px;
-    text-align: center;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
     font-size: 13px;
-    color: var(--mut);
-  }
-  .sec-note {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-    font-size: 12px;
-    color: var(--mut);
-    text-align: center;
+    color: var(--ink-mut);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 </style>
 </head>
-<body class="sat-backdrop">
+<body class="paper-bg">
   <header class="auth-top">
-    <a class="brand" href="/">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5aa9ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
-          <circle cx="12" cy="11" r="2.5" stroke="#4cc38a"></circle>
-        </svg>
-      </span>
-      <span>LandScan</span>
-    </a>
-    <a class="btn btn-ghost" href="/">Back to home</a>
+    <div class="auth-top-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="4 6 10 3 20 7 15 20 5 17"></polygon>
+            <circle cx="12" cy="11" r="2" stroke="#B8862F"></circle>
+          </svg>
+        </span>
+        <span>LandScan</span>
+      </a>
+      <a class="btn btn-subtle" href="/" style="min-height:38px; padding:0 14px; font-size:13px">Back to home</a>
+    </div>
   </header>
 
   <main class="auth-main">
-    <section class="surface-card auth-shell stagger">
-      <h1>Welcome back</h1>
-      <p class="auth-sub">Sign in to check plots, save reports, and download PDF summaries.</p>
+    <section class="ledger fade-up">
+      <div class="mono-label">Workspace access</div>
+      <h1>Sign in to your records</h1>
+      <p class="ledger-sub">Open saved land checks, inspect new plots, and download PDF reports.</p>
 
       <div id="errBox" class="alert-box alert-err" style="display:none" role="alert"></div>
 
@@ -128,13 +144,11 @@
 
       <div class="divider">or</div>
 
-      <button type="button" class="btn btn-ghost btn-block" id="guestBtn">Continue with guest workspace</button>
+      <button type="button" class="btn btn-secondary btn-block" id="guestBtn">Continue with guest workspace</button>
 
       <div class="auth-foot">
-        New to LandScan? <a href="/signup">Create a free account</a>
-      </div>
-      <div class="sec-note">
-        Protected with encrypted passwords and private browser sessions.
+        <span>Need an account? <a href="/signup">Create one</a></span>
+        <span class="mono" style="font-size:11px">Private session</span>
       </div>
     </section>
   </main>

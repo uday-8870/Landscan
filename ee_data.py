@@ -243,7 +243,7 @@ def thumbs(spec, years=(YEARS[0], YEARS[-1]), px=420):
                    .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20)))
             img = col.median().visualize(bands=["B4", "B3", "B2"], min=0, max=3000)
             edge = ee.Image().byte().paint(ee.FeatureCollection([ee.Feature(plot)]), 1, 3).visualize(
-                palette=["ff2d2d"], min=0, max=1)
+                palette=["B8862F"], min=0, max=1)
             url = img.blend(edge).getThumbURL({"region": view, "dimensions": px, "format": "png"})
             with urllib.request.urlopen(url, timeout=60) as resp:
                 out[y] = resp.read()
