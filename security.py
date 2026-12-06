@@ -148,12 +148,15 @@ def token_hash(raw_token: str) -> str:
 
 
 def client_ip(request) -> str:
-    """Determine client IP safely from direct connection or X-Forwarded-For."""
+    """Determine client IP safely, preferring the proxy appended address over spoofable leftmost entries."""
     fwd = request.headers.get("x-forwarded-for", "")
     if fwd:
-        first = fwd.split(",")[0].strip()
-        if first:
-            return first[:64]
+        parts = [p.strip() for p in fwd.split(",") if p.strip()]
+        if parts:
+            return parts[-1][:64]
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        return real_ip[:64]
     return request.client.host if request.client else "unknown"
 
 

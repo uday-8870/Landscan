@@ -11,7 +11,7 @@ from typing import List, Optional
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -224,12 +224,12 @@ def safe(fn, *a):
 
 # ---------- public & page routes ----------
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok", "ee_ready": ee_data.ee_ready()}
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def landing():
     return FileResponse(os.path.join(HERE, "static", "landing.html"))
 
@@ -271,7 +271,19 @@ def admin_page(request: Request):
     if not user:
         return RedirectResponse("/login?next=/admin", status_code=302)
     if user["role"] != "admin":
-        raise HTTPException(403, "Admin access is required.")
+        html = (
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>Access restricted, LandScan</title>"
+            "<link rel='stylesheet' href='/static/theme.css'></head>"
+            "<body class='sat-backdrop' style='min-height:100vh;display:grid;place-items:center;padding:20px'>"
+            "<div class='surface-card' style='max-width:420px;padding:28px;text-align:center'>"
+            "<h1 style='margin:0 0 8px;font-size:22px'>Admin access required</h1>"
+            "<p class='mut' style='margin:0 0 20px'>This page is only available to workspace administrators.</p>"
+            "<a class='btn btn-primary' href='/app'>Back to workspace</a>"
+            "</div></body></html>"
+        )
+        return HTMLResponse(html, status_code=403)
     return FileResponse(os.path.join(HERE, "static", "admin.html"))
 
 
@@ -575,6 +587,7 @@ def label_update(lid: int, b: LabelUpdate, user=Depends(require_user)):
         raise HTTPException(400, "Invalid label ID.")
     if user["role"] == "guest":
         raise HTTPException(403, "Create a free account to edit labeled spots.")
+    rate_check("label", str(user["id"]), 25, 300)
     try:
         status = model.update_label(lid, b.label, actor_id=user["id"], is_admin=(user["role"] == "admin"))
     except ValueError as e:
@@ -592,6 +605,7 @@ def label_delete(lid: int, user=Depends(require_user)):
         raise HTTPException(400, "Invalid label ID.")
     if user["role"] == "guest":
         raise HTTPException(403, "Create a free account to remove labeled spots.")
+    rate_check("label", str(user["id"]), 25, 300)
     status = model.delete_label(lid, actor_id=user["id"], is_admin=(user["role"] == "admin"))
     if status == "not_found":
         raise HTTPException(404, "Label not found.")

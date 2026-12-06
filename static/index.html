@@ -381,6 +381,7 @@
     body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
     #wrap { flex: none; height: 48vh; }
     #side { width: 100%; max-width: none; border-left: 0; border-top: 1px solid var(--line); }
+    #search { width: calc(100% - 110px); left: 52px; transform: none; top: 10px; }
   }
 </style>
 </head>
@@ -737,8 +738,9 @@ function render(d) {
   $('out').innerHTML = `
     ${d.demo ? '<div class="banner">Sample mode. Earth Engine is not connected here, so figures are simulated for preview.</div>' : ''}
     <div class="verdict-card">
-      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px">
         <div class="verdict ${esc(d.verdict)}">${esc(d.verdict)} risk, <span id="riskNum">0</span> out of 100</div>
+        <button type="button" class="btn btn-ghost" id="clearPlot" style="min-height:30px; padding:4px 10px; font-size:11px">Clear</button>
       </div>
       <div class="risk-bar"><div class="risk-fill" id="riskFill" style="background:${colVar}"></div></div>
       <div class="mut" style="font-size:12px">Area growth speed: <b style="color:var(--txt)">${esc(d.growth)}</b></div>
@@ -769,6 +771,13 @@ function render(d) {
       }, 22);
     }
   });
+
+  $('clearPlot').onclick = () => {
+    if (activeAbort) activeAbort.abort();
+    plot = null;
+    clearShape();
+    $('out').innerHTML = '<div class="card mut" style="font-size:13px; text-align:center; padding:22px 14px">Click anywhere on the satellite map to inspect a plot.</div>';
+  };
 
   $('dl').onclick = () => {
     window.open(`/api/report.pdf?rid=${encodeURIComponent(d.rid)}&label=${encodeURIComponent($('plabel').value)}`);
