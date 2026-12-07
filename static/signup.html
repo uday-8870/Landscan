@@ -3,248 +3,100 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create account, LandScan</title>
+<title>Create account — LandScan</title>
 <link rel="stylesheet" href="/static/theme.css">
-<style>
-  body {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-  .auth-top {
-    border-bottom: 1px solid var(--rule);
-    background: var(--paper);
-  }
-  .auth-top-inner {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 0 24px;
-    height: 64px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .auth-main {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    padding: 28px 20px;
-  }
-  .ledger {
-    width: 100%;
-    max-width: 440px;
-    padding: 28px;
-    background: var(--paper-2);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-  }
-  .ledger h1 {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: 34px;
-    line-height: 1.08;
-    letter-spacing: -0.025em;
-    margin: 6px 0 8px;
-  }
-  .ledger-sub {
-    color: var(--ink-mut);
-    font-size: 14px;
-    margin: 0 0 22px;
-  }
-  .pw-toggle {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: transparent;
-    border: 0;
-    color: var(--ink-mut);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-  }
-  .pw-toggle:hover {
-    color: var(--ink);
-  }
-  .strength-bar {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-    margin-top: 8px;
-  }
-  .strength-seg {
-    height: 3px;
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
-  }
-  .strength-note {
-    font-size: 12px;
-    color: var(--ink-mut);
-    margin-top: 6px;
-  }
-  .terms-note {
-    margin-top: 14px;
-    font-size: 12px;
-    color: var(--ink-mut);
-  }
-  .auth-foot {
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid var(--rule);
-    font-size: 13px;
-    color: var(--ink-mut);
-  }
-</style>
+<link rel="stylesheet" href="/static/css/auth.css">
 </head>
 <body class="paper-bg">
-  <header class="auth-top">
-    <div class="auth-top-inner">
-      <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="4 6 10 3 20 7 15 20 5 17"></polygon>
-            <circle cx="12" cy="11" r="2" stroke="#B8862F"></circle>
+  <div class="auth-split">
+    <main class="auth-left">
+      <div class="auth-head">
+        <a class="brand" href="/">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8862F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/>
+            <circle cx="12" cy="11" r="2"/>
           </svg>
-        </span>
-        <span>LandScan</span>
-      </a>
-      <a class="btn btn-subtle" href="/" style="min-height:38px; padding:0 14px; font-size:13px">Back to home</a>
-    </div>
-  </header>
-
-  <main class="auth-main">
-    <section class="ledger fade-up">
-      <div class="mono-label">New registration</div>
-      <h1>Create your account</h1>
-      <p class="ledger-sub">Start checking plots, saving your records, and building local pattern markers.</p>
-
-      <div id="errBox" class="alert-box alert-err" style="display:none" role="alert"></div>
-
-      <form id="signupForm" novalidate>
-        <div class="field">
-          <label for="name">Full name</label>
-          <input class="input" id="name" name="name" type="text" autocomplete="name" placeholder="Your name" maxlength="60" required>
+          <span>LandScan</span>
+        </a>
+        <div style="display:flex; gap:10px; align-items:center">
+          <button type="button" class="btn btn-subtle" id="themeBtn" style="min-height:34px; padding:0 10px; font-size:11px; font-family:var(--font-mono)">Dark mode</button>
+          <a class="mono-label" href="/">Home</a>
         </div>
-
-        <div class="field">
-          <label for="email">Email address</label>
-          <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required>
-        </div>
-
-        <div class="field">
-          <label for="password">Password</label>
-          <div class="input-wrap">
-            <input class="input" id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters with letters and numbers" style="padding-right:64px" maxlength="128" required>
-            <button type="button" class="pw-toggle" id="togglePw" aria-label="Show password">Show</button>
-          </div>
-          <div class="strength-bar" aria-hidden="true">
-            <div class="strength-seg" id="s1"></div>
-            <div class="strength-seg" id="s2"></div>
-            <div class="strength-seg" id="s3"></div>
-            <div class="strength-seg" id="s4"></div>
-          </div>
-          <div class="strength-note" id="pwHint">Use at least 8 characters including a letter and a number.</div>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Create account</button>
-      </form>
-
-      <div class="terms-note">
-        By creating an account, you agree to our <a href="/terms">Terms of use</a> and <a href="/privacy">Privacy policy</a>.
       </div>
-      <div class="auth-foot">
-        Already registered? <a href="/login">Sign in</a>
+
+      <section class="auth-form-box fade-up">
+        <div class="mono-label">New account</div>
+        <h1>Register workspace</h1>
+        <p class="auth-sub">Save parcel checks, download PDF dossiers, and label local spots.</p>
+
+        <div id="errBox" class="alert-box alert-err" style="display:none" role="alert"></div>
+
+        <form id="signupForm" novalidate>
+          <div class="field">
+            <label for="name">Full name</label>
+            <input class="input" id="name" name="name" type="text" autocomplete="name" placeholder="Your name" maxlength="60" required>
+            <div class="field-err" id="nameErr"></div>
+          </div>
+
+          <div class="field">
+            <label for="email">Email address</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required>
+            <div class="field-err" id="emailErr"></div>
+          </div>
+
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="input-wrap">
+              <input class="input" id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 10 characters" style="padding-right:64px" maxlength="128" required>
+              <button type="button" class="pw-toggle" id="togglePw" aria-label="Show password">Show</button>
+            </div>
+            <div class="pw-rule-track" aria-hidden="true">
+              <div class="pw-rule-fill" id="pwFill"></div>
+            </div>
+            <div class="pw-hint" id="pwHint">Use at least 10 characters. Long passphrases work best.</div>
+            <div class="field-err" id="pwErr"></div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Create account</button>
+        </form>
+
+        <div class="auth-links">
+          <span>Already registered? <a href="/login">Sign in</a></span>
+          <a href="/terms">Terms and privacy</a>
+        </div>
+      </section>
+
+      <div class="auth-foot-note">
+        Your saved plots are private to your account.
       </div>
-    </section>
-  </main>
+    </main>
 
-<script>
-const $ = id => document.getElementById(id);
+    <aside class="auth-plate" aria-hidden="true">
+      <div class="plate-topo"></div>
+      <div class="plate-meta">
+        <span>Survey plate 02</span>
+        <span>10 M GRID &middot; WGS84</span>
+      </div>
+      <div class="plate-center">
+        <svg viewBox="0 0 420 280">
+          <path d="M20 70 H400 M20 140 H400 M20 210 H400 M110 20 V260 M210 20 V260 M310 20 V260" stroke="rgba(243,238,226,0.14)" stroke-width="0.8"/>
+          <polygon class="draw-poly" points="98,92 272,62 322,194 146,216" fill="rgba(184,134,47,0.16)" stroke="#B8862F" stroke-width="2"/>
+          <g stroke="#F3EEE2" stroke-width="1.4">
+            <path d="M91,92 H105 M98,85 V99"/>
+            <path d="M265,62 H279 M272,55 V69"/>
+            <path d="M315,194 H329 M322,187 V201"/>
+            <path d="M139,216 H153 M146,209 V223"/>
+          </g>
+        </svg>
+      </div>
+      <div class="plate-quote">
+        <p>Every plot has a history.</p>
+        <span>PRIVATE ACCOUNT &middot; ARGON2ID PROTECTED</span>
+      </div>
+    </aside>
+  </div>
 
-$('togglePw').addEventListener('click', () => {
-  const pw = $('password');
-  const show = pw.type === 'password';
-  pw.type = show ? 'text' : 'password';
-  $('togglePw').textContent = show ? 'Hide' : 'Show';
-});
-
-function scorePassword(v) {
-  let score = 0;
-  if (v.length >= 8) score++;
-  if (/[a-zA-Z]/.test(v) && /\d/.test(v)) score++;
-  if (v.length >= 12) score++;
-  if (/[^a-zA-Z0-9]/.test(v) || (/[A-Z]/.test(v) && /[a-z]/.test(v))) score++;
-  return v.length === 0 ? 0 : Math.max(1, score);
-}
-
-$('password').addEventListener('input', () => {
-  const val = $('password').value;
-  const sc = scorePassword(val);
-  const colors = ['', 'var(--risk-high)', 'var(--risk-med)', 'var(--moss)', 'var(--risk-low)'];
-  const labels = [
-    'Use at least 8 characters including a letter and a number.',
-    'Too short or simple. Add more characters and numbers.',
-    'Fair password. Longer phrases are even safer.',
-    'Good password.',
-    'Strong password.'
-  ];
-  for (let i = 1; i <= 4; i++) {
-    const seg = $('s' + i);
-    seg.style.background = i <= sc ? colors[sc] : 'var(--paper)';
-    seg.style.borderColor = i <= sc ? colors[sc] : 'var(--rule)';
-  }
-  $('pwHint').textContent = labels[sc];
-});
-
-function showErr(msg) {
-  const box = $('errBox');
-  box.textContent = msg;
-  box.style.display = 'block';
-}
-
-$('signupForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  $('errBox').style.display = 'none';
-  const name = $('name').value.trim();
-  const email = $('email').value.trim();
-  const password = $('password').value;
-  if (name.length < 2) {
-    showErr('Please enter your name.');
-    return;
-  }
-  if (!email) {
-    showErr('Please enter your email address.');
-    return;
-  }
-  if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
-    showErr('Password must be at least 8 characters and include a letter and a number.');
-    return;
-  }
-  const btn = $('submitBtn');
-  btn.disabled = true;
-  btn.textContent = 'Creating account...';
-  try {
-    const r = await fetch('/api/auth/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password })
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      throw new Error(typeof d.detail === 'string' ? d.detail : 'Could not create account.');
-    }
-    location.href = d.next || '/app';
-  } catch (err) {
-    showErr(err.message);
-    btn.disabled = false;
-    btn.textContent = 'Create account';
-  }
-});
-</script>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/auth.js"></script>
 </body>
 </html>

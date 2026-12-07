@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import threading
+import uuid
 
 import numpy as np
 
@@ -38,12 +39,17 @@ def _db():
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA journal_mode=WAL")
     c.execute("""CREATE TABLE IF NOT EXISTS labels(
-        id INTEGER PRIMARY KEY AUTOINCREMENT, lat REAL NOT NULL, lon REAL NOT NULL, label TEXT NOT NULL,
-        feat TEXT NOT NULL, ver INTEGER NOT NULL, user_id INTEGER NOT NULL DEFAULT 0,
+        id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT UNIQUE, lat REAL NOT NULL, lon REAL NOT NULL,
+        label TEXT NOT NULL, feat TEXT NOT NULL, ver INTEGER NOT NULL, user_id INTEGER NOT NULL DEFAULT 0,
         created TEXT DEFAULT CURRENT_TIMESTAMP)""")
     cols = {r["name"] for r in c.execute("PRAGMA table_info(labels)").fetchall()}
     if "user_id" not in cols:
         c.execute("ALTER TABLE labels ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0")
+    if "public_id" not in cols:
+        c.execute("ALTER TABLE labels ADD COLUMN public_id TEXT")
+    for r in c.execute("SELECT id FROM labels WHERE public_id IS NULL OR public_id=''").fetchall():
+        c.execute("UPDATE labels SET public_id=? WHERE id=?", (uuid.uuid4().hex, r["id"]))
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_labels_pub ON labels(public_id)")
     return c
 
 
@@ -68,7 +74,7 @@ def _touch():
 
 def all_rows():
     with _db() as c:
-        return [dict(r) for r in c.execute("SELECT id,lat,lon,label,ver,user_id FROM labels ORDER BY id")]
+        return [dict(r) for r in c.execute("SELECT id,public_id,lat,lon,label,ver,user_id FROM labels ORDER BY id")]
 
 
 def load_usable():
@@ -91,11 +97,12 @@ def counts():
 
 
 def _insert(lat, lon, label, feat, ver=FEAT_VERSION, user_id=0):
+    pub = uuid.uuid4().hex
     with _lock, _db() as c:
-        cur = c.execute("INSERT INTO labels(lat,lon,label,feat,ver,user_id) VALUES(?,?,?,?,?,?)",
-                        (lat, lon, label, json.dumps(feat), ver, int(user_id or 0)))
+        c.execute("INSERT INTO labels(public_id,lat,lon,label,feat,ver,user_id) VALUES(?,?,?,?,?,?,?)",
+                  (pub, lat, lon, label, json.dumps(feat), ver, int(user_id or 0)))
     _touch()
-    return cur.lastrowid
+    return pub
 
 
 def add_label(lat, lon, label, user_id=0):
@@ -110,25 +117,27 @@ def add_label(lat, lon, label, user_id=0):
 def update_label(lid, label, actor_id=None, is_admin=False):
     if label not in CLASSES:
         raise ValueError(f"Unknown label {label}")
+    key = str(lid)
     with _lock, _db() as c:
-        row = c.execute("SELECT user_id FROM labels WHERE id=?", (lid,)).fetchone()
+        row = c.execute("SELECT id, user_id FROM labels WHERE public_id=? OR CAST(id AS TEXT)=?", (key, key)).fetchone()
         if not row:
             return "not_found"
         if not is_admin and actor_id is not None and row["user_id"] != actor_id:
             return "forbidden"
-        c.execute("UPDATE labels SET label=? WHERE id=?", (label, lid))
+        c.execute("UPDATE labels SET label=? WHERE id=?", (label, row["id"]))
     _touch()
     return "ok"
 
 
 def delete_label(lid, actor_id=None, is_admin=False):
+    key = str(lid)
     with _lock, _db() as c:
-        row = c.execute("SELECT user_id FROM labels WHERE id=?", (lid,)).fetchone()
+        row = c.execute("SELECT id, user_id FROM labels WHERE public_id=? OR CAST(id AS TEXT)=?", (key, key)).fetchone()
         if not row:
             return "not_found"
         if not is_admin and actor_id is not None and row["user_id"] != actor_id:
             return "forbidden"
-        c.execute("DELETE FROM labels WHERE id=?", (lid,))
+        c.execute("DELETE FROM labels WHERE id=?", (row["id"],))
     _touch()
     return "ok"
 

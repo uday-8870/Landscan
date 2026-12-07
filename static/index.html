@@ -3,585 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workspace, LandScan</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+<title>Workspace — LandScan</title>
+<link rel="stylesheet" href="/static/vendor/leaflet.css">
+<link rel="stylesheet" href="/static/vendor/leaflet.draw.css">
 <link rel="stylesheet" href="/static/theme.css">
-<style>
-  body {
-    display: flex;
-    height: 100vh;
-    overflow: hidden;
-  }
-
-  /* Left: Map (~62%) */
-  #wrap {
-    flex: 1 1 62%;
-    position: relative;
-    min-width: 0;
-    background: #DDD7C5;
-  }
-  #map {
-    position: absolute;
-    inset: 0;
-  }
-
-  /* Search bar over map */
-  #search {
-    position: absolute;
-    top: 12px;
-    left: 56px;
-    z-index: 1000;
-    width: min(410px, calc(100% - 190px));
-  }
-  #q {
-    width: 100%;
-    min-height: 44px;
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    border: 1px solid var(--rule);
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-body);
-    font-size: 14px;
-    box-shadow: var(--map-shadow);
-  }
-  #q::placeholder {
-    color: var(--ink-mut);
-  }
-  #q:focus {
-    outline: 2px solid var(--ochre);
-    outline-offset: 2px;
-    border-color: var(--ink);
-  }
-  #sres {
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    margin-top: 4px;
-    overflow: hidden;
-    display: none;
-    box-shadow: var(--map-shadow);
-  }
-  #sres div {
-    padding: 10px 12px;
-    cursor: pointer;
-    border-bottom: 1px solid var(--rule);
-    font-size: 13px;
-    color: var(--ink);
-  }
-  #sres div:last-child { border-bottom: 0; }
-  #sres div:hover { background: var(--paper-2); }
-
-  /* Compact bordered map toolbar: pin, circle, polygon, upload */
-  .map-tools {
-    position: absolute;
-    top: 66px;
-    left: 56px;
-    z-index: 1000;
-    display: inline-flex;
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    box-shadow: var(--map-shadow);
-  }
-  .tool-btn {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 11px;
-    border: 0;
-    border-right: 1px solid var(--rule);
-    background: transparent;
-    color: var(--ink);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    cursor: pointer;
-    transition: background-color 150ms var(--ease), color 150ms var(--ease);
-  }
-  .tool-btn:last-child { border-right: 0; }
-  .tool-btn:hover { background: var(--paper-2); }
-  .tool-btn.on {
-    background: var(--forest);
-    color: #F4F0E6;
-  }
-
-  .rad-popover {
-    position: absolute;
-    top: 116px;
-    left: 56px;
-    z-index: 1000;
-    width: 248px;
-    padding: 12px;
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    box-shadow: var(--map-shadow);
-    display: none;
-  }
-  .rad-popover.open { display: block; }
-  .rad-pills {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-sm);
-    margin: 8px 0 10px;
-    overflow: hidden;
-  }
-  .rad-pills button {
-    min-height: 36px;
-    border: 0;
-    border-right: 1px solid var(--rule);
-    background: var(--paper-2);
-    color: var(--ink-mut);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    cursor: pointer;
-  }
-  .rad-pills button:last-child { border-right: 0; }
-  .rad-pills button.on {
-    background: var(--forest);
-    color: #F4F0E6;
-  }
-  input[type=range] {
-    width: 100%;
-    accent-color: var(--forest);
-  }
-
-  /* Restyle Leaflet controls to fit Survey Office look */
-  .leaflet-bar {
-    border: 1px solid var(--rule) !important;
-    border-radius: var(--radius) !important;
-    box-shadow: var(--map-shadow) !important;
-  }
-  .leaflet-bar a {
-    background: var(--paper) !important;
-    color: var(--ink) !important;
-    border-bottom: 1px solid var(--rule) !important;
-  }
-  .leaflet-bar a:hover {
-    background: var(--paper-2) !important;
-  }
-  .leaflet-control-layers {
-    border: 1px solid var(--rule) !important;
-    border-radius: var(--radius) !important;
-    background: var(--paper) !important;
-    color: var(--ink) !important;
-    box-shadow: var(--map-shadow) !important;
-  }
-  .leaflet-draw-toolbar { display: none !important; }
-
-  /* Right: Results panel (~38%, paper-2 bg) */
-  #side {
-    flex: 0 0 430px;
-    width: 38vw;
-    min-width: 370px;
-    max-width: 520px;
-    background: var(--paper-2);
-    border-left: 1px solid var(--rule);
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* Sticky header showing plot name and coordinates in mono */
-  .side-sticky {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    background: var(--paper-2);
-    border-bottom: 1px solid var(--rule);
-    padding: 12px 18px 0;
-  }
-  .side-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 10px;
-  }
-  .hdr-meta {
-    min-width: 0;
-  }
-  .hdr-title {
-    font-size: 14px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .hdr-coords {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--ink-mut);
-    font-variant-numeric: tabular-nums;
-  }
-  .user-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .sheet-toggle {
-    display: none;
-    min-height: 36px;
-    padding: 0 10px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    cursor: pointer;
-  }
-  .user-btn {
-    min-height: 36px;
-    padding: 0 10px;
-    border-radius: var(--radius);
-    border: 1px solid var(--rule);
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .user-btn:hover { background: var(--paper-2); border-color: var(--ink-mut); }
-  .menu-pop {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    width: 224px;
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    padding: 6px;
-    z-index: 1200;
-    display: none;
-    box-shadow: var(--map-shadow);
-  }
-  .menu-pop.open { display: block; }
-  .menu-info {
-    padding: 8px;
-    border-bottom: 1px solid var(--rule);
-    margin-bottom: 4px;
-  }
-  .menu-item {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    border: 0;
-    background: transparent;
-    color: var(--ink);
-    font-family: var(--font-body);
-    font-size: 13px;
-    text-decoration: none;
-    cursor: pointer;
-  }
-  .menu-item:hover { background: var(--paper-2); text-decoration: none; }
-  .menu-item.danger { color: var(--risk-high); }
-
-  /* Ruled tabs */
-  .tabs {
-    display: flex;
-    gap: 18px;
-    border-top: 1px solid var(--rule);
-  }
-  .tabs button {
-    min-height: 40px;
-    padding: 8px 2px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--ink-mut);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: color 150ms var(--ease), border-color 150ms var(--ease);
-  }
-  .tabs button:hover { color: var(--ink); }
-  .tabs button.on {
-    color: var(--ink);
-    border-bottom-color: var(--forest);
-    font-weight: 600;
-  }
-
-  .side-body {
-    padding: 16px 18px 28px;
-  }
-
-  /* Results sections */
-  .res-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 12px;
-  }
-  .score-pair {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-  }
-  .score-num {
-    font-family: var(--font-display);
-    font-size: 52px;
-    line-height: 0.9;
-    letter-spacing: -0.03em;
-  }
-  .score-den {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--ink-mut);
-  }
-  .gauge-track {
-    height: 3px;
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    margin: 12px 0 14px;
-    overflow: hidden;
-  }
-  .gauge-fill {
-    height: 100%;
-    width: 0;
-    transition: width 300ms var(--ease);
-  }
-
-  .finding-row {
-    border-top: 1px solid var(--rule);
-    border-left: 3px solid var(--moss);
-    padding: 9px 0 9px 11px;
-    font-size: 13px;
-    animation: fadeUp 200ms var(--ease) both;
-  }
-  .finding-row.high { border-left-color: var(--risk-high); }
-  .finding-row.medium { border-left-color: var(--risk-med); }
-  .finding-row.info { border-left-color: var(--moss); }
-  .finding-row b {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 2px;
-  }
-
-  .sec-block {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--rule);
-  }
-  .sec-block-title {
-    margin-bottom: 8px;
-  }
-  table.ev {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  table.ev td {
-    padding: 7px 0;
-    border-bottom: 1px solid var(--rule-soft);
-    vertical-align: top;
-  }
-  table.ev tr:last-child td { border-bottom: 0; }
-  table.ev td:first-child { color: var(--ink-mut); }
-  table.ev td:last-child {
-    text-align: right;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-  }
-
-  /* 8 year film strip */
-  .film-strip {
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-sm);
-    background: var(--paper);
-    overflow: hidden;
-  }
-  .film-cell {
-    padding: 7px 2px;
-    text-align: center;
-    border-right: 1px solid var(--rule);
-    position: relative;
-  }
-  .film-cell:last-child { border-right: 0; }
-  .film-cell.big::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: var(--ochre);
-  }
-  .film-swatch {
-    height: 11px;
-    margin: 2px 3px 5px;
-    border-radius: 1px;
-  }
-  .film-yr {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .film-cov {
-    font-size: 9.5px;
-    line-height: 1.15;
-    color: var(--ink-mut);
-    margin-top: 2px;
-    text-transform: capitalize;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .act-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 10px;
-  }
-
-  /* Saved list & Teach list */
-  .saved-row {
-    padding: 12px 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .saved-row:last-child { border-bottom: 0; }
-  .saved-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
-    margin-bottom: 4px;
-  }
-  .lrow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--rule);
-    font-size: 12px;
-  }
-  .lrow:last-child { border-bottom: 0; }
-  .dot { width: 8px; height: 8px; border-radius: 1px; flex: none; }
-  .lrow .loc {
-    flex: 1;
-    cursor: pointer;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--ink);
-  }
-  .lrow .loc:hover { text-decoration: underline; }
-  .lrow select {
-    padding: 4px 6px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    border-radius: var(--radius-sm);
-    background: var(--paper);
-    color: var(--ink);
-    border: 1px solid var(--rule);
-  }
-  .del-btn {
-    min-width: 28px;
-    min-height: 28px;
-    background: transparent;
-    border: 1px solid var(--rule);
-    color: var(--risk-high);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    font-family: var(--font-mono);
-    font-size: 11px;
-  }
-  select.field-sel {
-    width: 100%;
-    min-height: 44px;
-    padding: 8px 10px;
-    border-radius: var(--radius);
-    background: var(--paper);
-    color: var(--ink);
-    border: 1px solid var(--rule);
-    font-family: var(--font-body);
-    font-size: 14px;
-  }
-
-  /* Mobile bottom sheet */
-  @media (max-width: 820px) {
-    body { display: block; height: 100vh; overflow: hidden; }
-    #wrap { width: 100%; height: 100vh; }
-    #search {
-      left: 52px;
-      width: calc(100% - 108px);
-      top: 10px;
-    }
-    .map-tools {
-      left: 52px;
-      top: 62px;
-    }
-    .rad-popover {
-      left: 52px;
-      top: 112px;
-    }
-    #side {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 1500;
-      width: 100%;
-      min-width: 0;
-      max-width: none;
-      height: 52vh;
-      border-left: 0;
-      border-top: 1px solid var(--rule);
-      transition: height 200ms var(--ease);
-    }
-    #side.sheet-min { height: 112px; overflow: hidden; }
-    #side.sheet-max { height: 84vh; }
-    .sheet-toggle { display: inline-flex; align-items: center; }
-  }
-</style>
+<link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
 <div id="wrap">
   <div id="map"></div>
 
   <div id="search">
-    <input id="q" placeholder="Search place, address, or paste latitude and longitude" autocomplete="off">
+    <div class="search-wrap">
+      <input id="q" placeholder="Search place or paste coordinates" autocomplete="off" aria-label="Search place or paste coordinates">
+      <span class="search-hint">lat, lng</span>
+    </div>
     <div id="sres"></div>
   </div>
 
-  <div class="map-tools" role="toolbar" aria-label="Plot drawing tools">
-    <button type="button" class="tool-btn on" id="toolPin" title="Pin drop on map" aria-label="Pin drop tool">
+  <div class="map-tools" role="toolbar" aria-label="Plot boundary tools">
+    <button type="button" class="tool-btn on" id="toolPin" title="Pin drop on map (P)" aria-label="Pin drop tool">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-      <span>Pin</span>
+      <span>Pin</span><span class="tool-kbd">P</span>
     </button>
-    <button type="button" class="tool-btn" id="toolCircle" title="Adjust circle radius" aria-label="Circle radius tool">
+    <button type="button" class="tool-btn" id="toolCircle" title="Circle radius (C)" aria-label="Circle radius tool">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/></svg>
-      <span id="radBtnTxt">100 m</span>
+      <span id="radBtnTxt">100 m</span><span class="tool-kbd">C</span>
     </button>
-    <button type="button" class="tool-btn" id="toolPoly" title="Draw plot boundary corners" aria-label="Draw polygon boundary">
+    <button type="button" class="tool-btn" id="toolPoly" title="Draw parcel boundary (D)" aria-label="Draw polygon boundary">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="4 7 12 3 20 8 17 20 6 18"/></svg>
-      <span>Polygon</span>
+      <span>Draw</span><span class="tool-kbd">D</span>
     </button>
-    <label class="tool-btn" for="up" title="Upload KML or GeoJSON boundary file" aria-label="Upload boundary file" style="cursor:pointer">
+    <label class="tool-btn" for="up" title="Upload KML, GeoJSON, or zipped Shapefile (U)" aria-label="Upload boundary file" style="cursor:pointer">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></svg>
-      <span>Upload</span>
+      <span>Upload</span><span class="tool-kbd">U</span>
     </label>
-    <input type="file" id="up" accept=".kml,.geojson,.json,.xml" style="display:none">
+    <input type="file" id="up" accept=".kml,.geojson,.json,.xml,.zip" style="display:none">
   </div>
 
-  <div class="rad-popover" id="radPop" role="dialog" aria-label="Circle radius selector">
+  <div class="rad-popover" id="radPop" role="dialog" aria-label="Circle radius">
     <div style="display:flex; justify-content:space-between; align-items:center">
       <span class="mono-label">Pin radius</span>
       <b class="mono" style="font-size:12px"><span id="rv">100</span> m</b>
@@ -591,754 +51,182 @@
       <button type="button" data-r="100" class="on">100 m</button>
       <button type="button" data-r="200">200 m</button>
     </div>
-    <input type="range" id="rs" min="30" max="300" step="10" value="100">
+    <input type="range" id="rs" min="30" max="300" step="10" value="100" aria-label="Pin radius slider">
   </div>
+
+  <div class="coord-readout" id="coordReadout">17.38500 N, 78.48670 E</div>
 </div>
 
-<aside id="side">
+<aside id="side" class="snap-mid">
+  <div class="sheet-handle" id="sheetHandle" title="Drag or tap to resize sheet"><span class="sheet-grip"></span></div>
+
   <div class="side-sticky">
     <div class="side-top">
-      <div style="display:flex; align-items:center; gap:10px; min-width:0">
-        <a class="brand" href="/" title="LandScan home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="4 6 10 3 20 7 15 20 5 17"></polygon>
-              <circle cx="12" cy="11" r="2" stroke="#B8862F"></circle>
-            </svg>
-          </span>
-        </a>
-        <div class="hdr-meta">
-          <div class="hdr-title" id="hdrTitle">LandScan survey</div>
-          <div class="hdr-coords" id="hdrCoords">NO PLOT SELECTED</div>
+      <a class="brand" href="/" style="font-size:18px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#B8862F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/>
+          <circle cx="12" cy="11" r="2"/>
+        </svg>
+        <span>LandScan</span>
+      </a>
+
+      <div class="hdr-actions">
+        <button type="button" class="hdr-btn" id="openSavedBtn">Saved</button>
+        <div class="user-wrap">
+          <button type="button" class="hdr-btn" id="userBtn" aria-expanded="false">
+            <span id="userName">Account</span>
+          </button>
+          <div class="menu-pop" id="userMenu">
+            <div class="menu-info">
+              <div id="menuFull" style="font-weight:600; font-size:13px"></div>
+              <div id="menuEmail" class="mut mono" style="font-size:11px; word-break:break-all"></div>
+            </div>
+            <button type="button" class="menu-item" id="themeBtn">Dark mode</button>
+            <button type="button" class="menu-item" id="openSettingsBtn">Account and 2FA settings</button>
+            <a class="menu-item" id="adminLink" href="/admin" style="display:none">Admin ledger</a>
+            <a class="menu-item" href="/privacy">Privacy and terms</a>
+            <button type="button" class="menu-item danger" id="logoutBtn">Sign out</button>
+          </div>
         </div>
       </div>
+    </div>
 
-      <div class="user-wrap">
-        <button type="button" class="sheet-toggle" id="sheetToggle">Expand</button>
-        <button type="button" class="user-btn" id="userBtn" aria-expanded="false">
-          <span id="userName">Account</span>
-        </button>
-        <div class="menu-pop" id="userMenu">
-          <div class="menu-info">
-            <div id="menuFull" style="font-weight:600; font-size:13px"></div>
-            <div id="menuEmail" class="mut mono" style="font-size:11px; word-break:break-all"></div>
-          </div>
-          <button type="button" class="menu-item" id="themeBtn">Switch to dark mode</button>
-          <a class="menu-item" id="adminLink" href="/admin" style="display:none">Admin ledger</a>
-          <a class="menu-item" href="/privacy">Privacy and terms</a>
-          <button type="button" class="menu-item danger" id="logoutBtn">Sign out</button>
-        </div>
+    <div class="dossier-bar">
+      <div style="min-width:0; flex:1">
+        <input class="plot-title-inp" id="plotNameInput" type="text" maxlength="80" value="Untitled plot" aria-label="Plot label">
+        <div class="hdr-coords" id="hdrCoords">NO PLOT SELECTED</div>
+      </div>
+      <div class="dossier-btns">
+        <button type="button" class="btn btn-secondary" id="hdrSaveBtn" disabled>Save</button>
+        <button type="button" class="btn btn-primary" id="hdrPdfBtn" disabled>PDF</button>
       </div>
     </div>
 
     <div class="tabs" role="tablist">
-      <button id="t1" class="on">Check plot</button>
-      <button id="t3">Saved</button>
-      <button id="t2">Teach AI</button>
+      <button type="button" id="t1" class="on">Check plot</button>
+      <button type="button" id="t2">Teach AI</button>
     </div>
   </div>
 
   <div class="side-body">
-    <div id="guestNote" class="alert-box alert-warn" style="display:none">
-      Browsing in guest mode. <a href="/signup">Create a free account</a> to retain saved plots and add map labels.
+    <div id="guestNote" class="alert-box" style="display:none">
+      Browsing as guest. <a href="/signup">Create an account</a> to save plots permanently and add labels.
     </div>
 
     <div id="p1">
-      <div id="out">
-        <div style="border-top:1px solid var(--rule); padding-top:14px">
-          <div class="mono-label" style="margin-bottom:6px">Ready to inspect</div>
-          <p class="mut" style="font-size:14px; margin:0 0 12px">
-            Click anywhere on the map to drop a survey pin, choose Polygon to trace plot corners, or upload a KML or GeoJSON file.
-          </p>
-          <div style="border-left:3px solid var(--ochre); padding-left:10px; font-size:12px" class="mut">
-            Drawn boundaries give cleaner readings than wide radius circles on small urban plots.
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="p3" style="display:none">
-      <div class="mono-label" style="margin-bottom:8px">Saved plot records</div>
-      <div id="savedList"></div>
+      <div id="out" aria-live="polite"></div>
     </div>
 
     <div id="p2" style="display:none">
       <p class="mut" style="font-size:13px; margin:0 0 12px">
-        Click a verified location on the map, choose its ground truth category, and save. Aim for 10 or more examples per group.
+        Click a verified location on the map, select its category, and save. Aim for 10 or more spots per group.
       </p>
       <div class="field">
         <label for="lab">Ground truth group</label>
         <select class="field-sel" id="lab"></select>
       </div>
-      <button class="btn btn-primary btn-block" id="save">Save labeled spot at pin</button>
+      <button type="button" class="btn btn-primary btn-block" id="save">Save labeled spot at pin</button>
       <div id="msg" class="mut" style="margin-top:8px; font-size:12px"></div>
-
       <div class="sec-block" id="metrics"></div>
       <div class="sec-block" id="list"></div>
     </div>
   </div>
 </aside>
 
-<div id="toasts" aria-live="polite"></div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
-<script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const COL = { lake_bed:'#5D7D8C', encroachment:'#A8432F', unapproved_layout:'#C28A2B', clean:'#4F7A4A', hotspot:'#5E7A5A' };
-const COVER_COL = { water:'#5D7D8C', crops:'#8A9A68', grass:'#A7B17B', trees:'#4F7A4A', bare:'#C6B38E', built:'#9E7358', shrub:'#9CA173' };
-const fmt = (v, u = '', n = 0) => v == null ? 'n/a' : v.toFixed(n) + u;
-
-function toast(text, kind = '') {
-  const box = $('toasts');
-  const el = document.createElement('div');
-  el.className = 'toast ' + kind;
-  el.textContent = text;
-  box.appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 180ms'; setTimeout(() => el.remove(), 200); }, 3200);
-}
-
-// ---------- optional dark mode ----------
-function applyTheme(theme) {
-  if (theme === 'dark') {
-    document.documentElement.setAttribute('data-theme', 'dark');
-    $('themeBtn').textContent = 'Switch to paper mode';
-  } else {
-    document.documentElement.removeAttribute('data-theme');
-    $('themeBtn').textContent = 'Switch to dark mode';
-  }
-  localStorage.setItem('landscan_theme', theme);
-}
-applyTheme(localStorage.getItem('landscan_theme') || 'light');
-$('themeBtn').addEventListener('click', () => {
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  applyTheme(isDark ? 'light' : 'dark');
-});
-
-// ---------- mobile bottom sheet ----------
-let sheetStep = 0;
-$('sheetToggle').addEventListener('click', () => {
-  const side = $('side');
-  sheetStep = (sheetStep + 1) % 3;
-  side.classList.remove('sheet-min', 'sheet-max');
-  if (sheetStep === 1) { side.classList.add('sheet-max'); $('sheetToggle').textContent = 'Minimize'; }
-  else if (sheetStep === 2) { side.classList.add('sheet-min'); $('sheetToggle').textContent = 'Open'; }
-  else { $('sheetToggle').textContent = 'Expand'; }
-});
-
-// ---------- user session ----------
-let currentUser = null;
-async function loadMe() {
-  try {
-    const r = await fetch('/api/auth/me');
-    if (r.status === 401) { location.href = '/login?next=/app'; return; }
-    const d = await r.json();
-    currentUser = d.user;
-    $('userName').textContent = currentUser.name.split(' ')[0];
-    $('menuFull').textContent = currentUser.name;
-    $('menuEmail').textContent = currentUser.role === 'guest' ? 'Temporary guest session' : currentUser.email;
-    if (currentUser.role === 'admin') $('adminLink').style.display = 'block';
-    if (currentUser.role === 'guest') $('guestNote').style.display = 'block';
-  } catch (e) {}
-}
-loadMe();
-
-$('userBtn').addEventListener('click', e => {
-  e.stopPropagation();
-  const open = $('userMenu').classList.toggle('open');
-  $('userBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-});
-document.addEventListener('click', e => {
-  if (!$('userMenu').contains(e.target) && e.target !== $('userBtn')) $('userMenu').classList.remove('open');
-  if (!$('search').contains(e.target)) $('sres').style.display = 'none';
-  if (!$('radPop').contains(e.target) && !$('toolCircle').contains(e.target)) $('radPop').classList.remove('open');
-});
-$('logoutBtn').addEventListener('click', async () => {
-  await fetch('/api/auth/logout', { method: 'POST' });
-  location.href = '/';
-});
-
-// ---------- map and basemaps ----------
-const map = L.map('map', { zoomControl: true }).setView([17.385, 78.4867], 11);
-const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery Esri' });
-const places = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' });
-sat.addTo(map); places.addTo(map);
-L.control.layers({ 'Satellite': sat, 'Streets': osm }, { 'Place labels': places }, { position: 'topright' }).addTo(map);
-
-const polyStyle = { color: '#B8862F', weight: 2, fillColor: '#B8862F', fillOpacity: 0.12 };
-const drawControl = new L.Control.Draw({
-  edit: false,
-  draw: {
-    polygon: { allowIntersection: false, showArea: false, shapeOptions: polyStyle },
-    rectangle: false, polyline: false, circle: false, marker: false, circlemarker: false
-  }
-});
-map.addControl(drawControl);
-
-let polyDrawer = null;
-function setToolActive(id) {
-  ['toolPin', 'toolCircle', 'toolPoly'].forEach(k => $(k).classList.toggle('on', k === id));
-}
-function stopPolyDraw() {
-  if (polyDrawer) { polyDrawer.disable(); polyDrawer = null; }
-}
-
-$('toolPin').addEventListener('click', () => {
-  stopPolyDraw();
-  $('radPop').classList.remove('open');
-  setToolActive('toolPin');
-});
-$('toolCircle').addEventListener('click', e => {
-  e.stopPropagation();
-  stopPolyDraw();
-  $('radPop').classList.toggle('open');
-  setToolActive('toolCircle');
-});
-$('toolPoly').addEventListener('click', () => {
-  $('radPop').classList.remove('open');
-  stopPolyDraw();
-  setToolActive('toolPoly');
-  polyDrawer = new L.Draw.Polygon(map, { allowIntersection: false, showArea: false, shapeOptions: polyStyle });
-  polyDrawer.enable();
-  toast('Click corners on the map, double click to finish');
-});
-
-const dots = L.layerGroup().addTo(map);
-const hydLayer = L.layerGroup().addTo(map);
-let plot = null, shape = null, teachPin = null, radius = 100, seq = 0, activeAbort = null;
-const inCheck = () => $('p1').style.display !== 'none';
-
-function updateHeaderMeta(title, lat, lon) {
-  $('hdrTitle').textContent = title || 'LandScan survey';
-  $('hdrCoords').textContent = lat != null && lon != null ? `${lat.toFixed(5)} N, ${lon.toFixed(5)} E` : 'NO PLOT SELECTED';
-}
-
-function clearShape() {
-  if (shape) { map.removeLayer(shape); shape = null; }
-  hydLayer.clearLayers();
-}
-function setCircle(ll) {
-  plot = { type: 'circle', lat: ll.lat, lon: ll.lng };
-  clearShape();
-  shape = L.circle(ll, { radius, ...polyStyle }).addTo(map);
-  updateHeaderMeta(`Radius plot, ${radius} m`, ll.lat, ll.lng);
-}
-function setPoly(ring) {
-  plot = { type: 'poly', ring };
-  clearShape();
-  shape = L.polygon(ring.map(([x, y]) => [y, x]), polyStyle).addTo(map);
-  const c = shape.getBounds().getCenter();
-  updateHeaderMeta('Drawn plot boundary', c.lat, c.lng);
-}
-
-map.on('click', e => {
-  if (polyDrawer && polyDrawer.enabled()) return;
-  if (inCheck()) { setCircle(e.latlng); run(); }
-  else if ($('p2').style.display !== 'none') {
-    if (teachPin) teachPin.setLatLng(e.latlng); else teachPin = L.marker(e.latlng).addTo(map);
-  }
-});
-map.on(L.Draw.Event.CREATED, e => {
-  const ring = e.layer.getLatLngs()[0].map(p => [p.lng, p.lat]);
-  stopPolyDraw();
-  setToolActive('toolPin');
-  tab(1); setPoly(ring); run();
-});
-
-// ---------- search ----------
-let st;
-$('q').addEventListener('input', () => { clearTimeout(st); st = setTimeout(doSearch, 450); });
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(st); doSearch(); } });
-
-function goTo(lat, lon) {
-  map.setView([lat, lon], 17);
-  $('sres').style.display = 'none';
-  if (inCheck() || $('p3').style.display !== 'none') {
-    tab(1);
-    setCircle(L.latLng(lat, lon));
-    run();
-  } else {
-    const ll = L.latLng(lat, lon);
-    if (teachPin) teachPin.setLatLng(ll); else teachPin = L.marker(ll).addTo(map);
-  }
-}
-
-async function doSearch() {
-  const q = $('q').value.trim();
-  if (q.length < 3) return;
-  const m = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
-  if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) return goTo(+m[1], +m[2]);
-  const box = $('sres');
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=' + encodeURIComponent(q));
-    const d = await r.json();
-    box.innerHTML = d.length ? '' : '<div class="mut">No matching places found</div>';
-    d.forEach(x => {
-      const el = document.createElement('div');
-      el.textContent = x.display_name;
-      el.onclick = () => goTo(+x.lat, +x.lon);
-      box.appendChild(el);
-    });
-  } catch (e) { box.innerHTML = '<div class="mut">Search unavailable right now</div>'; }
-  box.style.display = 'block';
-}
-
-// ---------- boundary upload ----------
-$('up').onchange = async ev => {
-  const f = ev.target.files[0];
-  ev.target.value = '';
-  if (!f) return;
-  if (f.size > 512 * 1024) {
-    $('out').innerHTML = '<div class="alert-box alert-err">This file is larger than 512 KB. Please upload a smaller boundary file.</div>';
-    return;
-  }
-  showLoadingSkeleton('VERIFYING UPLOADED BOUNDARY');
-  try {
-    const content = await f.text();
-    const r = await fetch('/api/boundary/parse', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename: f.name, content })
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Could not read boundary file.');
-    setPoly(d.polygon);
-    map.fitBounds(shape.getBounds(), { maxZoom: 18 });
-    toast('Boundary loaded from file', 'ok');
-    run();
-  } catch (e) {
-    $('out').innerHTML = `<div class="alert-box alert-err">${esc(e.message)}</div>`;
-  }
-};
-
-// ---------- radius ----------
-let rt;
-function syncRadiusUI(val) {
-  radius = val;
-  $('rv').textContent = radius;
-  $('radBtnTxt').textContent = radius + ' m';
-  $('rs').value = radius;
-  document.querySelectorAll('.rad-pills button').forEach(b => b.classList.toggle('on', +b.dataset.r === radius));
-}
-document.querySelectorAll('.rad-pills button').forEach(b => {
-  b.addEventListener('click', () => {
-    syncRadiusUI(+b.dataset.r);
-    if (plot && plot.type === 'circle') { shape.setRadius(radius); updateHeaderMeta(`Radius plot, ${radius} m`, plot.lat, plot.lon); run(); }
-  });
-});
-$('rs').oninput = () => {
-  syncRadiusUI(+$('rs').value);
-  if (plot && plot.type === 'circle') {
-    shape.setRadius(radius);
-    updateHeaderMeta(`Radius plot, ${radius} m`, plot.lat, plot.lon);
-    clearTimeout(rt);
-    rt = setTimeout(run, 500);
-  }
-};
-
-// ---------- tabs ----------
-function tab(n) {
-  $('p1').style.display = n === 1 ? '' : 'none';
-  $('p2').style.display = n === 2 ? '' : 'none';
-  $('p3').style.display = n === 3 ? '' : 'none';
-  $('t1').className = n === 1 ? 'on' : '';
-  $('t2').className = n === 2 ? 'on' : '';
-  $('t3').className = n === 3 ? 'on' : '';
-  if (n === 2) loadLabels();
-  else { dots.clearLayers(); if (teachPin) { map.removeLayer(teachPin); teachPin = null; } }
-  if (n === 3) loadSaved();
-}
-$('t1').onclick = () => tab(1);
-$('t2').onclick = () => tab(2);
-$('t3').onclick = () => tab(3);
-
-// ---------- report ----------
-function showLoadingSkeleton(label = 'READING 2017 TO 2024 SATELLITE LAYERS') {
-  $('out').innerHTML = `
-    <div style="border-top:1px solid var(--rule); padding-top:14px">
-      <div class="mono-label">${esc(label)}</div>
-      <div class="skel-lines">
-        <div class="skel-line" style="width:100%"></div>
-        <div class="skel-line" style="width:86%"></div>
-        <div class="skel-line" style="width:94%"></div>
-        <div class="skel-line" style="width:72%"></div>
-      </div>
-    </div>`;
-}
-
-async function run() {
-  if (!plot) return;
-  const me = ++seq;
-  if (activeAbort) activeAbort.abort();
-  activeAbort = new AbortController();
-  showLoadingSkeleton();
-  const body = plot.type === 'circle' ? { lat: plot.lat, lon: plot.lon, radius } : { polygon: plot.ring };
-  try {
-    const r = await fetch('/api/report', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: activeAbort.signal
-    });
-    if (r.status === 401) { location.href = '/login?next=/app'; return; }
-    const d = await r.json().catch(() => ({}));
-    if (me !== seq) return;
-    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Could not check this plot.');
-    render(d);
-  } catch (e) {
-    if (e.name === 'AbortError') return;
-    if (me === seq) $('out').innerHTML = `<div class="alert-box alert-err">${esc(e.message)}</div>`;
-  }
-}
-
-function renderHydMap(hyd) {
-  hydLayer.clearLayers();
-  if (!hyd || !hyd.in_hmda || !hyd.available) return;
-  (hyd.lakes || []).forEach(lk => {
-    (lk.rings || []).forEach(ring => {
-      const latlngs = ring.map(([x, y]) => [y, x]);
-      L.polygon(latlngs, { color: '#5D7D8C', weight: 1.8, fillColor: '#5D7D8C', fillOpacity: 0.22 })
-        .bindPopup(`<b>${esc(lk.name)}</b><br>${lk.area_acres} ac &middot; ${esc(lk.status_2023)}<br>${lk.buffer_m} m buffer rule`)
-        .addTo(hydLayer);
-    });
-  });
-  (hyd.disappeared || []).forEach(dis => {
-    (dis.rings || []).forEach(ring => {
-      const latlngs = ring.map(([x, y]) => [y, x]);
-      L.polygon(latlngs, { color: '#A8432F', weight: 1.5, dashArray: '4 4', fillColor: '#A8432F', fillOpacity: 0.14 })
-        .bindPopup(`<b>Historical disappeared tank</b><br>${dis.area_acres} ac`)
-        .addTo(hydLayer);
-    });
-  });
-  (hyd.streams || []).forEach(st => {
-    (st.paths || []).forEach(path => {
-      const latlngs = path.map(([x, y]) => [y, x]);
-      L.polyline(latlngs, { color: '#5D7D8C', weight: 1.5, dashArray: '3 3' }).addTo(hydLayer);
-    });
-  });
-}
-
-function render(d) {
-  updateHeaderMeta(d.polygon ? 'Drawn boundary' : `Radius plot, ${Math.round(d.radius || radius)} m`, d.lat, d.lon);
-  renderHydMap(d.hyderabad);
-  const colVar = d.verdict === 'HIGH' ? 'var(--risk-high)' : d.verdict === 'MEDIUM' ? 'var(--risk-med)' : 'var(--risk-low)';
-
-  const flags = d.flags.map((f, idx) =>
-    `<div class="finding-row ${esc(f.level)}" style="animation-delay:${idx * 35}ms"><b>${esc(f.title)}</b><span class="mut">${esc(f.detail)}</span></div>`
-  ).join('');
-
-  const COVER_LABEL = { flooded_veg: 'flooded', unknown: 'n/a' };
-  const tl = d.timeline.map((t, i) => {
-    const s = d.steps[i - 1];
-    const cov = String(t.cover || 'unknown');
-    const shortCov = COVER_LABEL[cov] || cov;
-    return `<div class="film-cell ${s && s.big ? 'big' : ''}" title="${t.year}: ${esc(cov)}, ${Math.round((t.share || 0) * 100)}%">
-      <div class="film-swatch" style="background:${COVER_COL[cov] || '#8C887B'}"></div>
-      <div class="film-yr">${String(t.year).slice(2)}</div>
-      <div class="film-cov">${esc(shortCov)}</div>
-    </div>`;
-  }).join('');
-
-  const e = d.evidence || {}, w = e.water || {}, sar = e.sar;
-  const waterRows = [
-    ['Water on plot', fmt(w.on, '%')],
-    ['Within 30 m ring', fmt(w.m30, '%')],
-    ['Within 300 m ring', fmt(w.m300, '%')],
-    ['Height above drainage', fmt(e.hand, ' m', 1)],
-    ['Monsoon vs dry radar', sar ? `${fmt(sar.mon == null ? null : sar.mon * 100, '%')} / ${fmt(sar.dry == null ? null : sar.dry * 100, '%')}` : 'n/a'],
-  ].map(([a, b]) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join('');
-
-  const terrainRows = [
-    ['Plot area', `${Math.round(d.area_m2).toLocaleString()} sq m, ${d.area_acres.toFixed(2)} ac`],
-    ['Ground slope', fmt(e.slope, ' deg', 1)],
-    ['Below 1 km ring', e.below_surroundings_m == null ? 'n/a' : `${e.below_surroundings_m.toFixed(1)} m`],
-    ['10 m pixels', `${e.pixels ?? 'n/a'}`],
-  ].map(([a, b]) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join('');
-
-  const look = d.lookalike;
-  const patternHtml = look
-    ? `<table class="ev">
-         <tr><td>Closest group</td><td>${esc(look.best)}</td></tr>
-         <tr><td>Similarity</td><td>${Math.round(look.best_sim * 100)}%</td></tr>
-         <tr><td>Signal confidence</td><td>${look.strong ? 'Above threshold' : 'Below threshold'}</td></tr>
-       </table>`
-    : `<div class="mut" style="font-size:13px">Needs at least 2 labeled spots in two groups under Teach AI before matching activates.</div>`;
-
-  const hyd = d.hyderabad;
-  let hydHtml = '';
-  if (hyd && hyd.in_hmda) {
-    if (!hyd.available) {
-      hydHtml = `<div class="sec-block"><div class="mono-label sec-block-title">Hyderabad HMDA water record</div><div class="mut" style="font-size:13px">${esc(hyd.note || 'TGRAC server unavailable.')}</div></div>`;
-    } else {
-      const lakes = hyd.lakes || [];
-      const dis = hyd.disappeared || [];
-      const streams = hyd.streams || [];
-      const topLake = lakes.length ? `${esc(lakes[0].name)}, ${lakes[0].dist_m.toFixed(0)} m` : 'None within 350 m';
-      const bufRule = lakes.length ? `${lakes[0].buffer_m} m, ${lakes[0].area_ha} ha` : 'n/a';
-      const lakeStatus = lakes.length ? esc(lakes[0].status_2023) : 'n/a';
-      const disTxt = dis.length ? `${dis[0].dist_m.toFixed(0)} m, ${dis[0].area_acres} ac` : 'None within 150 m';
-      const strTxt = streams.length ? `${streams[0].dist_m.toFixed(0)} m away` : 'None within 120 m';
-      const locTxt = [hyd.village, hyd.mandal].filter(Boolean).join(', ') || 'n/a';
-      hydHtml = `
-        <div class="sec-block">
-          <div class="mono-label sec-block-title">Hyderabad HMDA water record</div>
-          <table class="ev">
-            <tr><td>Jurisdiction</td><td>${esc(hyd.jurisdiction || 'HMDA')}</td></tr>
-            <tr><td>Village and mandal</td><td>${esc(locTxt)}</td></tr>
-            <tr><td>Nearest HMDA water body</td><td>${topLake}</td></tr>
-            <tr><td>GO 168 buffer rule</td><td>${bufRule}</td></tr>
-            <tr><td>TGRAC 2023 status</td><td>${lakeStatus}</td></tr>
-            <tr><td>Historical disappeared tank</td><td>${disTxt}</td></tr>
-            <tr><td>Nearby stream or nala</td><td>${strTxt}</td></tr>
-          </table>
-          <div style="border-left:3px solid var(--ochre); padding-left:10px; font-size:12px; margin-top:8px" class="mut">
-            Source: Telangana TGRAC HMDA GIS layers. Confirm final FTL pillars on lakes.hmda.gov.in and survey numbers on Bhu Bharathi.
-          </div>
-        </div>`;
-    }
-  }
-
-  $('out').innerHTML = `
-    ${d.demo ? '<div class="alert-box alert-warn">Sample mode. Earth Engine is disconnected here, so readings are simulated.</div>' : ''}
-    <div class="res-head">
+<!-- Saved plots slide-over drawer -->
+<div class="drawer-backdrop" id="savedBackdrop" role="dialog" aria-modal="true" aria-label="Saved plots">
+  <div class="drawer-panel">
+    <div class="drawer-head">
       <div>
-        <div class="mono-label" style="color:${colVar}">${esc(d.verdict)} RISK &middot; GROWTH ${esc(d.growth).toUpperCase()}</div>
-        <div class="score-pair" style="margin-top:4px">
-          <span class="score-num" id="riskNum" style="color:${colVar}">${d.risk}</span>
-          <span class="score-den">/100</span>
+        <div class="mono-label">Account archive</div>
+        <div class="serif" style="font-size:24px">Saved plots</div>
+      </div>
+      <button type="button" class="btn btn-subtle" id="closeSavedBtn" style="min-height:36px; padding:0 12px; font-size:12px">Close</button>
+    </div>
+    <div id="savedList"></div>
+  </div>
+</div>
+
+<!-- Delete confirm modal -->
+<div class="modal-backdrop" id="delBackdrop" role="dialog" aria-modal="true" aria-label="Confirm deletion">
+  <div class="modal-box">
+    <div class="mono-label">Confirm removal</div>
+    <h2>Remove saved plot?</h2>
+    <p class="mut" style="font-size:14px; margin:0 0 18px">This removes the plot record from your saved archive.</p>
+    <div style="display:flex; gap:10px; justify-content:flex-end">
+      <button type="button" class="btn btn-subtle" id="cancelDelBtn">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirmDelBtn">Delete plot</button>
+    </div>
+  </div>
+</div>
+
+<!-- Account, 2FA, Export & Delete Settings modal -->
+<div class="modal-backdrop" id="settingsBackdrop" role="dialog" aria-modal="true" aria-label="Account settings">
+  <div class="modal-box" style="max-width:480px; max-height:90vh; overflow-y:auto">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+      <div class="mono-label">Account settings</div>
+      <button type="button" class="btn btn-subtle" id="closeSettingsBtn" style="min-height:32px; padding:0 10px; font-size:11px">Close</button>
+    </div>
+
+    <div style="padding:10px 0; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); font-size:13px">
+      <div><span class="mut">Email:</span> <span class="mono" id="setEmail"></span></div>
+      <div style="margin-top:4px"><span class="mut">Verification:</span> <span class="mono" id="setVerified"></span>
+        <button type="button" class="btn btn-subtle" id="resendVerifyBtn" style="display:none; min-height:28px; padding:0 8px; font-size:11px; margin-left:8px">Resend link</button>
+      </div>
+    </div>
+
+    <form id="changePwForm" style="margin-top:14px">
+      <div class="mono-label" style="margin-bottom:8px">Change password</div>
+      <div class="field">
+        <label for="curPw">Current password</label>
+        <input class="input" id="curPw" type="password" autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="newPw">New password</label>
+        <input class="input" id="newPw" type="password" autocomplete="new-password" placeholder="At least 10 characters">
+      </div>
+      <button type="submit" class="btn btn-secondary" style="min-height:38px; font-size:13px">Update password</button>
+    </form>
+
+    <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--rule)">
+      <div class="mono-label" style="margin-bottom:6px">Two factor authentication &middot; <span id="totpStatus">Off</span></div>
+      <button type="button" class="btn btn-subtle" id="totpSetupBtn" style="min-height:36px; font-size:12px">Set up 2FA key</button>
+      <div id="totpEnableBox" style="display:none; margin-top:10px">
+        <div class="mut" style="font-size:12px; margin-bottom:6px">Add this secret key to your authenticator app:</div>
+        <div class="mono" id="totpSecretOut" style="padding:6px 8px; background:var(--paper-2); border:1px solid var(--rule); font-size:12px; margin-bottom:8px"></div>
+        <div style="display:flex; gap:8px">
+          <input class="input mono" id="totpConfirmInp" type="text" maxlength="6" placeholder="6 digit code">
+          <button type="button" class="btn btn-primary" id="totpEnableBtn">Verify</button>
         </div>
       </div>
-      <button type="button" class="btn btn-subtle" id="clearPlot" style="min-height:34px; padding:0 12px; font-size:12px">Clear</button>
-    </div>
-    <div class="gauge-track"><div class="gauge-fill" id="riskFill" style="background:${colVar}"></div></div>
-    <div>${flags}</div>
-
-    <div class="sec-block">
-      <div class="mono-label sec-block-title">Water</div>
-      <table class="ev">${waterRows}</table>
-    </div>
-
-    <div class="sec-block">
-      <div class="mono-label sec-block-title">Terrain</div>
-      <table class="ev">${terrainRows}</table>
-    </div>
-
-    ${hydHtml}
-
-    <div class="sec-block">
-      <div class="mono-label sec-block-title">Land use history &middot; 2017 to 2024</div>
-      <div class="film-strip">${tl}</div>
-      <div class="mut" style="font-size:11px; margin-top:6px">Hover a year cell to inspect cover class. Ochre top rule marks a major shift.</div>
-    </div>
-
-    <div class="sec-block">
-      <div class="mono-label sec-block-title">Pattern match</div>
-      ${patternHtml}
-    </div>
-
-    <div class="sec-block">
-      <div class="field" style="margin-bottom:0">
-        <label for="plabel">Plot label for record or PDF</label>
-        <input class="input" type="text" id="plabel" maxlength="80" placeholder="Optional survey number or name">
+      <div id="totpDisableBox" style="display:none; margin-top:10px">
+        <div style="display:flex; gap:8px">
+          <input class="input" id="totpDisPw" type="password" placeholder="Confirm password to disable">
+          <button type="button" class="btn btn-danger" id="totpDisableBtn">Disable</button>
+        </div>
       </div>
-      <div class="act-row">
-        <button class="btn btn-secondary" id="savePlot">Save plot</button>
-        <button class="btn btn-primary" id="dl">Download PDF</button>
+    </div>
+
+    <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--rule)">
+      <div class="mono-label" style="margin-bottom:8px">Your data</div>
+      <button type="button" class="btn btn-subtle" id="exportAcctBtn" style="min-height:36px; font-size:12px">Export account JSON</button>
+    </div>
+
+    <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--rule)">
+      <div class="mono-label" style="color:var(--risk-high); margin-bottom:8px">Delete account</div>
+      <div style="display:flex; gap:8px">
+        <input class="input" id="delAcctPw" type="password" placeholder="Confirm password">
+        <button type="button" class="btn btn-danger" id="deleteAcctBtn">Delete</button>
       </div>
-    </div>`;
+    </div>
+  </div>
+</div>
 
-  requestAnimationFrame(() => {
-    const fill = $('riskFill');
-    if (fill) fill.style.width = `${Math.max(4, d.risk)}%`;
-  });
+<div id="toasts" aria-live="polite"></div>
 
-  $('clearPlot').onclick = () => {
-    if (activeAbort) activeAbort.abort();
-    plot = null;
-    clearShape();
-    updateHeaderMeta('LandScan survey', null, null);
-    $('out').innerHTML = `
-      <div style="border-top:1px solid var(--rule); padding-top:14px">
-        <div class="mono-label" style="margin-bottom:6px">Ready to inspect</div>
-        <p class="mut" style="font-size:14px; margin:0">Click anywhere on the map to inspect a plot.</p>
-      </div>`;
-  };
-
-  $('dl').onclick = () => {
-    window.open(`/api/report.pdf?rid=${encodeURIComponent(d.rid)}&label=${encodeURIComponent($('plabel').value)}`);
-    toast('Downloading PDF report', 'ok');
-  };
-
-  $('savePlot').onclick = async () => {
-    const btn = $('savePlot');
-    const title = $('plabel').value.trim() || `Plot ${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`;
-    btn.disabled = true;
-    btn.textContent = 'Saving...';
-    try {
-      await api('/api/saved', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, rid: d.rid })
-      });
-      toast('Plot saved to your account', 'ok');
-      btn.textContent = 'Saved';
-    } catch (err) {
-      toast(err.message, 'err');
-      btn.disabled = false;
-      btn.textContent = 'Save plot';
-    }
-  };
-}
-
-// ---------- saved plots ----------
-async function loadSaved() {
-  const box = $('savedList');
-  box.innerHTML = '<div class="skel-lines"><div class="skel-line"></div><div class="skel-line"></div></div>';
-  try {
-    const d = await api('/api/saved');
-    if (!d.items.length) {
-      box.innerHTML = '<div class="mut" style="font-size:13px; border-top:1px solid var(--rule); padding-top:12px">No saved plots yet. Check a plot and select Save plot to store it here.</div>';
-      return;
-    }
-    box.innerHTML = d.items.map(it => {
-      const dt = new Date(it.created_at * 1000).toLocaleDateString();
-      const cls = it.verdict === 'HIGH' ? 'risk-high' : it.verdict === 'MEDIUM' ? 'risk-med' : 'risk-low';
-      return `
-        <div class="saved-row">
-          <div class="saved-top">
-            <b style="font-size:14px">${esc(it.title)}</b>
-            <span class="mono ${cls}" style="font-size:12px; font-weight:600">${esc(it.verdict)} ${it.risk}/100</span>
-          </div>
-          <div class="mut mono" style="font-size:11px; margin-bottom:8px">
-            ${it.lat.toFixed(4)} N, ${it.lon.toFixed(4)} E &middot; ${Math.round(it.area_m2).toLocaleString()} sq m &middot; ${dt}
-          </div>
-          <div style="display:flex; gap:8px">
-            <button type="button" class="btn btn-subtle" style="flex:1; min-height:36px; font-size:12px" data-open="${it.id}">Open on map</button>
-            <button type="button" class="btn btn-danger" style="min-height:36px; padding:0 12px; font-size:12px" data-sdel="${it.id}">Remove</button>
-          </div>
-        </div>`;
-    }).join('');
-
-    box.querySelectorAll('[data-open]').forEach(btn => {
-      btn.onclick = () => {
-        const it = d.items.find(x => x.id === +btn.dataset.open);
-        if (!it) return;
-        tab(1);
-        if (it.polygon) {
-          setPoly(it.polygon);
-          map.fitBounds(shape.getBounds(), { maxZoom: 18 });
-        } else {
-          syncRadiusUI(Math.round(it.radius || 100));
-          setCircle(L.latLng(it.lat, it.lon));
-          map.setView([it.lat, it.lon], 17);
-        }
-        run();
-      };
-    });
-
-    box.querySelectorAll('[data-sdel]').forEach(btn => {
-      btn.onclick = async () => {
-        try {
-          await api('/api/saved/' + btn.dataset.sdel, { method: 'DELETE' });
-          toast('Saved plot removed');
-          loadSaved();
-        } catch (err) { toast(err.message, 'err'); }
-      };
-    });
-  } catch (e) {
-    box.innerHTML = `<div class="alert-box alert-err">${esc(e.message)}</div>`;
-  }
-}
-
-// ---------- teach AI ----------
-let classes = {};
-async function api(path, opts) {
-  const r = await fetch(path, opts);
-  if (r.status === 401) { location.href = '/login?next=/app'; throw new Error('Please sign in.'); }
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Request failed');
-  return d;
-}
-
-async function loadLabels() {
-  const d = await api('/api/labels');
-  classes = d.classes;
-  $('lab').innerHTML = Object.entries(classes).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
-  $('save').disabled = !d.can_label;
-  if (!d.can_label) $('msg').textContent = 'Guest mode is view only for training labels.';
-  dots.clearLayers();
-  d.points.forEach(p => L.circleMarker([p.lat, p.lon], { radius: 5, color: COL[p.label] || '#1B2420', fillOpacity: 0.85, weight: 1.5 }).addTo(dots));
-  const opts = sel => Object.entries(classes).map(([k]) => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(k)}</option>`).join('');
-  $('list').innerHTML = `<div class="mono-label" style="margin-bottom:8px">Labeled spots &middot; ${d.points.length}</div>` +
-    (d.ee ? '' : '<div class="alert-box alert-warn">Earth Engine is disconnected, so labels use simulated readings.</div>') +
-    d.points.slice().reverse().map(p => {
-      const controls = p.mine
-        ? `<select data-id="${p.id}">${opts(p.label)}</select><button class="del-btn" data-del="${p.id}" title="Remove">x</button>`
-        : `<span class="mono" style="font-size:11px; color:var(--ink-mut)">${esc(p.label)}</span>`;
-      return `<div class="lrow"><span class="dot" style="background:${COL[p.label] || '#1B2420'}"></span>
-        <span class="loc" data-lat="${p.lat}" data-lon="${p.lon}">${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}</span>
-        ${controls}</div>`;
-    }).join('');
-  $('list').querySelectorAll('.loc').forEach(el => el.onclick = () => map.setView([+el.dataset.lat, +el.dataset.lon], 17));
-  $('list').querySelectorAll('select').forEach(el => el.onchange = async () => {
-    try {
-      await api('/api/label/' + el.dataset.id, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ label: el.value })
-      });
-      toast('Label updated', 'ok');
-    } catch (e) { $('msg').textContent = e.message; }
-    loadLabels();
-  });
-  $('list').querySelectorAll('[data-del]').forEach(el => el.onclick = async () => {
-    try {
-      await api('/api/label/' + el.dataset.del, { method: 'DELETE' });
-      toast('Label removed');
-    } catch (e) { $('msg').textContent = e.message; }
-    loadLabels();
-  });
-  loadMetrics(d.stale, d.is_admin);
-}
-
-async function loadMetrics(stale, isAdmin) {
-  const m = await api('/api/model-metrics');
-  const per = Object.entries(m.per_class).map(([k, v]) =>
-    `<tr><td>${esc(k)}</td><td>${v.n} spots &middot; ${v.recall == null ? 'n/a' : Math.round(v.recall * 100) + '%'}</td></tr>`
-  ).join('');
-  $('metrics').innerHTML = `<div class="mono-label" style="margin-bottom:8px">Model accuracy check</div>` + (m.accuracy == null
-    ? '<span class="mut" style="font-size:13px">Label at least 6 spots across 2 groups to measure accuracy.</span>'
-    : `<div class="score-pair"><span class="score-num ${m.accuracy >= .75 ? 'risk-low' : m.accuracy >= .55 ? 'risk-med' : 'risk-high'}">${Math.round(m.accuracy * 100)}</span><span class="score-den">%</span></div>
-       <div class="mut mono" style="font-size:11px; margin:6px 0 8px">${m.evaluated} TESTED &middot; THRESHOLD ${m.thresholds.sim} &middot; ${m.thresholds.calibrated ? 'CALIBRATED' : 'DEFAULT'}</div>
-       <table class="ev">${per}</table>`) +
-    (stale && isAdmin ? `<div class="alert-box alert-warn" style="margin-top:10px">${stale} spots use an older recipe.</div><button class="btn btn-primary btn-block" id="rx">Reindex labels</button>` : '');
-  if (stale && isAdmin && $('rx')) {
-    $('rx').onclick = async () => {
-      $('rx').textContent = 'Reindexing...';
-      try { await api('/api/reindex', { method: 'POST' }); toast('Labels reindexed', 'ok'); }
-      catch (e) { $('msg').textContent = e.message; }
-      loadLabels();
-    };
-  }
-}
-
-$('save').onclick = async () => {
-  if (!teachPin) { $('msg').textContent = 'Click a spot on the map first.'; return; }
-  $('msg').textContent = 'Saving...';
-  const ll = teachPin.getLatLng();
-  try {
-    await api('/api/label', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lat: ll.lat, lon: ll.lng, label: $('lab').value })
-    });
-    $('msg').textContent = 'Saved.';
-    toast('Training spot saved', 'ok');
-  } catch (e) { $('msg').textContent = e.message; }
-  loadLabels();
-};
-</script>
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/vendor/leaflet.draw.js"></script>
+<script src="/static/js/common.js"></script>
+<script src="/static/js/app.js"></script>
 </body>
 </html>

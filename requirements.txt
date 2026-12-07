@@ -1,5 +1,6 @@
-fastapi
-uvicorn
-numpy
-reportlab
-earthengine-api
+fastapi==0.162.0
+uvicorn==0.54.0
+numpy==2.5.4
+reportlab==5.1.0
+earthengine-api==1.7.50
+argon2-cffi==25.1.0

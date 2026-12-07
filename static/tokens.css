@@ -1,0 +1,73 @@
+/* LandScan Design System Tokens — Survey Field Office & Printed Atlas */
+:root {
+  --paper: #F3EEE2;
+  --paper-2: #EAE3D2;
+  --paper-3: #DED5BF;
+  --ink: #17211C;
+  --ink-2: #44504A;
+  --rule: #C7BDA5;
+  --rule-soft: rgba(199, 189, 165, 0.55);
+
+  --forest: #1F3A2D;
+  --forest-2: #2C5240;
+  --moss: #5F7B57;
+  --ochre: #B8862F;
+  --ochre-soft: rgba(184, 134, 47, 0.14);
+
+  --risk-low: #4C7A47;
+  --risk-med: #BF8A2A;
+  --risk-high: #A5402C;
+
+  --overlay: rgba(23, 33, 28, 0.40);
+  --shadow-map: 0 2px 8px rgba(23, 33, 28, 0.10);
+
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius: 2px;
+  --radius-ctrl: 3px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #101713;
+    --paper-2: #17211C;
+    --paper-3: #1E2B24;
+    --ink: #E9E4D5;
+    --ink-2: #B3AEA0;
+    --rule: #2F3B34;
+    --rule-soft: rgba(47, 59, 52, 0.72);
+    --forest: #2C5240;
+    --forest-2: #3A6A53;
+    --moss: #729269;
+    --ochre: #C9963B;
+    --ochre-soft: rgba(201, 150, 59, 0.16);
+    --risk-low: #63965E;
+    --risk-med: #D39E3C;
+    --risk-high: #C95B45;
+    --overlay: rgba(10, 14, 12, 0.56);
+    --shadow-map: 0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+}
+
+[data-theme="dark"] {
+  --paper: #101713;
+  --paper-2: #17211C;
+  --paper-3: #1E2B24;
+  --ink: #E9E4D5;
+  --ink-2: #B3AEA0;
+  --rule: #2F3B34;
+  --rule-soft: rgba(47, 59, 52, 0.72);
+  --forest: #2C5240;
+  --forest-2: #3A6A53;
+  --moss: #729269;
+  --ochre: #C9963B;
+  --ochre-soft: rgba(201, 150, 59, 0.16);
+  --risk-low: #63965E;
+  --risk-med: #D39E3C;
+  --risk-high: #C95B45;
+  --overlay: rgba(10, 14, 12, 0.56);
+  --shadow-map: 0 2px 10px rgba(0, 0, 0, 0.35);
+}

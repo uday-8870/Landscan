@@ -9,13 +9,13 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import HRFlowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-COL = {"HIGH": "#A8432F", "MEDIUM": "#C28A2B", "LOW": "#4F7A4A"}
-LVL = {"high": "#A8432F", "medium": "#C28A2B", "info": "#5E7A5A"}
-INK = colors.HexColor("#1B2420")
-MUT = colors.HexColor("#525E57")
-RULE = colors.HexColor("#C9C0AA")
-PAPER = colors.HexColor("#F4F0E6")
-PAPER_2 = colors.HexColor("#ECE6D8")
+COL = {"HIGH": "#A5402C", "MEDIUM": "#BF8A2A", "LOW": "#4C7A47"}
+LVL = {"high": "#A5402C", "medium": "#BF8A2A", "info": "#5F7B57"}
+INK = colors.HexColor("#17211C")
+MUT = colors.HexColor("#44504A")
+RULE = colors.HexColor("#C7BDA5")
+PAPER = colors.HexColor("#F3EEE2")
+PAPER_2 = colors.HexColor("#EAE3D2")
 
 
 def _f(v, unit="", nd=0):
@@ -47,7 +47,7 @@ def _table(rows, widths=None, size=8.5, mono_last=True):
 
 def _draw_bg(canvas, doc):
     canvas.saveState()
-    canvas.setFillColor(colors.HexColor("#FAF8F2"))
+    canvas.setFillColor(colors.HexColor("#FBF8F1"))
     canvas.rect(0, 0, A4[0], A4[1], stroke=0, fill=1)
     canvas.restoreState()
 

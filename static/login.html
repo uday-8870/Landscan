@@ -3,222 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in, LandScan</title>
+<title>Sign in — LandScan</title>
 <link rel="stylesheet" href="/static/theme.css">
-<style>
-  body {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-  .auth-top {
-    border-bottom: 1px solid var(--rule);
-    background: var(--paper);
-  }
-  .auth-top-inner {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 0 24px;
-    height: 64px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .auth-main {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    padding: 28px 20px;
-  }
-  .ledger {
-    width: 100%;
-    max-width: 420px;
-    padding: 28px;
-    background: var(--paper-2);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-  }
-  .ledger h1 {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: 34px;
-    line-height: 1.08;
-    letter-spacing: -0.025em;
-    margin: 6px 0 8px;
-  }
-  .ledger-sub {
-    color: var(--ink-mut);
-    font-size: 14px;
-    margin: 0 0 22px;
-  }
-  .pw-toggle {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: transparent;
-    border: 0;
-    color: var(--ink-mut);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-  }
-  .pw-toggle:hover {
-    color: var(--ink);
-  }
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 18px 0;
-    color: var(--ink-mut);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .divider::before, .divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--rule);
-  }
-  .auth-foot {
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid var(--rule);
-    font-size: 13px;
-    color: var(--ink-mut);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-</style>
+<link rel="stylesheet" href="/static/css/auth.css">
 </head>
 <body class="paper-bg">
-  <header class="auth-top">
-    <div class="auth-top-inner">
-      <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="4 6 10 3 20 7 15 20 5 17"></polygon>
-            <circle cx="12" cy="11" r="2" stroke="#B8862F"></circle>
+  <div class="auth-split">
+    <main class="auth-left">
+      <div class="auth-head">
+        <a class="brand" href="/">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8862F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/>
+            <circle cx="12" cy="11" r="2"/>
           </svg>
-        </span>
-        <span>LandScan</span>
-      </a>
-      <a class="btn btn-subtle" href="/" style="min-height:38px; padding:0 14px; font-size:13px">Back to home</a>
-    </div>
-  </header>
-
-  <main class="auth-main">
-    <section class="ledger fade-up">
-      <div class="mono-label">Workspace access</div>
-      <h1>Sign in to your records</h1>
-      <p class="ledger-sub">Open saved land checks, inspect new plots, and download PDF reports.</p>
-
-      <div id="errBox" class="alert-box alert-err" style="display:none" role="alert"></div>
-
-      <form id="loginForm" novalidate>
-        <div class="field">
-          <label for="email">Email address</label>
-          <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <span>LandScan</span>
+        </a>
+        <div style="display:flex; gap:10px; align-items:center">
+          <button type="button" class="btn btn-subtle" id="themeBtn" style="min-height:34px; padding:0 10px; font-size:11px; font-family:var(--font-mono)">Dark mode</button>
+          <a class="mono-label" href="/">Home</a>
         </div>
-
-        <div class="field">
-          <label for="password">Password</label>
-          <div class="input-wrap">
-            <input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" style="padding-right:64px" required>
-            <button type="button" class="pw-toggle" id="togglePw" aria-label="Show password">Show</button>
-          </div>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Sign in</button>
-      </form>
-
-      <div class="divider">or</div>
-
-      <button type="button" class="btn btn-secondary btn-block" id="guestBtn">Continue with guest workspace</button>
-
-      <div class="auth-foot">
-        <span>Need an account? <a href="/signup">Create one</a></span>
-        <span class="mono" style="font-size:11px">Private session</span>
       </div>
-    </section>
-  </main>
 
-<script>
-const $ = id => document.getElementById(id);
-const params = new URLSearchParams(location.search);
-const nextPath = params.get('next') || '/app';
+      <section class="auth-form-box fade-up">
+        <div class="mono-label">Field office access</div>
+        <h1>Sign in</h1>
+        <p class="auth-sub">Open saved land checks, draw new plots, and export PDF dossiers.</p>
 
-$('togglePw').addEventListener('click', () => {
-  const pw = $('password');
-  const show = pw.type === 'password';
-  pw.type = show ? 'text' : 'password';
-  $('togglePw').textContent = show ? 'Hide' : 'Show';
-});
+        <div id="errBox" class="alert-box alert-err" style="display:none" role="alert"></div>
 
-function showErr(msg) {
-  const box = $('errBox');
-  box.textContent = msg;
-  box.style.display = 'block';
-}
+        <form id="loginForm" novalidate>
+          <div class="field">
+            <label for="email">Email address</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <div class="field-err" id="emailErr"></div>
+          </div>
 
-$('loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  $('errBox').style.display = 'none';
-  const email = $('email').value.trim();
-  const password = $('password').value;
-  if (!email || !password) {
-    showErr('Please enter your email address and password.');
-    return;
-  }
-  const btn = $('submitBtn');
-  btn.disabled = true;
-  btn.textContent = 'Signing in...';
-  try {
-    const r = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, next: nextPath })
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      throw new Error(typeof d.detail === 'string' ? d.detail : 'Could not sign in.');
-    }
-    location.href = d.next || '/app';
-  } catch (err) {
-    showErr(err.message);
-    btn.disabled = false;
-    btn.textContent = 'Sign in';
-  }
-});
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="input-wrap">
+              <input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" style="padding-right:64px" required>
+              <button type="button" class="pw-toggle" id="togglePw" aria-label="Show password">Show</button>
+            </div>
+            <div class="field-err" id="pwErr"></div>
+          </div>
 
-$('guestBtn').addEventListener('click', async () => {
-  $('errBox').style.display = 'none';
-  const btn = $('guestBtn');
-  btn.disabled = true;
-  btn.textContent = 'Opening guest workspace...';
-  try {
-    const r = await fetch('/api/auth/guest', { method: 'POST' });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      throw new Error(typeof d.detail === 'string' ? d.detail : 'Could not open guest workspace.');
-    }
-    location.href = d.next || '/app';
-  } catch (err) {
-    showErr(err.message);
-    btn.disabled = false;
-    btn.textContent = 'Continue with guest workspace';
-  }
-});
-</script>
+          <div class="field" id="totpWrap" style="display:none">
+            <label for="totpCode">Authenticator code</label>
+            <input class="input mono" id="totpCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 digit code">
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Sign in</button>
+        </form>
+
+        <div class="divider">or</div>
+
+        <button type="button" class="btn btn-secondary btn-block" id="guestBtn">Continue with guest workspace</button>
+
+        <div class="auth-links">
+          <span>New here? <a href="/signup">Create account</a></span>
+          <a href="/forgot-password">Forgot password</a>
+        </div>
+      </section>
+
+      <div class="auth-foot-note">
+        Your saved plots are private to your account.
+      </div>
+    </main>
+
+    <aside class="auth-plate" aria-hidden="true">
+      <div class="plate-topo"></div>
+      <div class="plate-meta">
+        <span>Survey plate 01</span>
+        <span>17.3850 N, 78.4867 E</span>
+      </div>
+      <div class="plate-center">
+        <svg viewBox="0 0 420 280">
+          <path d="M20 70 H400 M20 140 H400 M20 210 H400 M110 20 V260 M210 20 V260 M310 20 V260" stroke="rgba(243,238,226,0.14)" stroke-width="0.8"/>
+          <polygon class="draw-poly" points="118,74 282,56 306,184 134,204" fill="rgba(184,134,47,0.16)" stroke="#B8862F" stroke-width="2"/>
+          <g stroke="#F3EEE2" stroke-width="1.4">
+            <path d="M111,74 H125 M118,67 V81"/>
+            <path d="M275,56 H289 M282,49 V63"/>
+            <path d="M299,184 H313 M306,177 V191"/>
+            <path d="M127,204 H141 M134,197 V211"/>
+          </g>
+        </svg>
+      </div>
+      <div class="plate-quote">
+        <p>Every plot has a history.</p>
+        <span>ALPHAEARTH 2017 TO 2024 &middot; TGRAC WATER ARCHIVE</span>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/auth.js"></script>
 </body>
 </html>

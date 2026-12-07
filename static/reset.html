@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset password — LandScan</title>
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/css/auth.css">
+</head>
+<body class="paper-bg">
+  <div class="auth-split">
+    <main class="auth-left">
+      <div class="auth-head">
+        <a class="brand" href="/">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8862F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/>
+            <circle cx="12" cy="11" r="2"/>
+          </svg>
+          <span>LandScan</span>
+        </a>
+        <div style="display:flex; gap:10px; align-items:center">
+          <button type="button" class="btn btn-subtle" id="themeBtn" style="min-height:34px; padding:0 10px; font-size:11px; font-family:var(--font-mono)">Dark mode</button>
+          <a class="mono-label" href="/login">Sign in</a>
+        </div>
+      </div>
+
+      <section class="auth-form-box fade-up">
+        <div id="errBox" class="alert-box alert-err" style="display:none" role="alert"></div>
+
+        <!-- Step 1: Request reset -->
+        <div id="stepRequest">
+          <div class="mono-label">Password recovery</div>
+          <h1>Reset password</h1>
+          <p class="auth-sub">Enter your account email and we will prepare a 30 minute reset link.</p>
+          <form id="forgotForm" novalidate>
+            <div class="field">
+              <label for="resetEmail">Email address</label>
+              <input class="input" id="resetEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+              <div class="field-err" id="resetEmailErr"></div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="reqBtn">Send reset link</button>
+          </form>
+        </div>
+
+        <!-- Step 2: Sent confirmation -->
+        <div id="stepSent" style="display:none">
+          <div class="mono-label">Request received</div>
+          <h1>Check your email</h1>
+          <p class="auth-sub">If an account matches that email, reset instructions have been prepared. The link expires in 30 minutes.</p>
+          <div id="devResetPreview" class="alert-box" style="display:none">
+            Development preview link: <a href="#">Open reset form</a>
+          </div>
+          <a class="btn btn-secondary btn-block" href="/login">Return to sign in</a>
+        </div>
+
+        <!-- Step 3: Set new password -->
+        <div id="stepReset" style="display:none">
+          <div class="mono-label">New credentials</div>
+          <h1>Choose a new password</h1>
+          <p class="auth-sub">Setting a new password signs out all active browser sessions.</p>
+          <form id="resetForm" novalidate>
+            <div class="field">
+              <label for="newPassword">New password</label>
+              <div class="input-wrap">
+                <input class="input" id="newPassword" type="password" autocomplete="new-password" placeholder="At least 10 characters" style="padding-right:64px" required>
+                <button type="button" class="pw-toggle" id="toggleNewPw" aria-label="Show password">Show</button>
+              </div>
+              <div class="field-err" id="newPwErr"></div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="resetBtn">Save new password</button>
+          </form>
+        </div>
+
+        <!-- Step 4: Success -->
+        <div id="stepDone" style="display:none">
+          <div class="mono-label">Updated</div>
+          <h1>Password changed</h1>
+          <p class="auth-sub">Your password has been updated and prior sessions were closed.</p>
+          <a class="btn btn-primary btn-block" href="/login">Sign in with new password</a>
+        </div>
+      </section>
+
+      <div class="auth-foot-note">
+        Your saved plots are private to your account.
+      </div>
+    </main>
+
+    <aside class="auth-plate" aria-hidden="true">
+      <div class="plate-topo"></div>
+      <div class="plate-meta">
+        <span>Survey plate 03</span>
+        <span>SINGLE USE TOKEN &middot; 30 MIN</span>
+      </div>
+      <div class="plate-center">
+        <svg viewBox="0 0 420 280">
+          <path d="M20 70 H400 M20 140 H400 M20 210 H400 M110 20 V260 M210 20 V260 M310 20 V260" stroke="rgba(243,238,226,0.14)" stroke-width="0.8"/>
+          <polygon class="draw-poly" points="120,80 288,70 302,190 132,202" fill="rgba(184,134,47,0.16)" stroke="#B8862F" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="plate-quote">
+        <p>Every plot has a history.</p>
+        <span>SINGLE USE HASHED RECOVERY</span>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/auth.js"></script>
+</body>
+</html>

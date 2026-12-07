@@ -1,50 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
-:root {
-  --paper: #F4F0E6;
-  --paper-2: #ECE6D8;
-  --ink: #1B2420;
-  --ink-mut: #525E57;
-  --forest: #20382D;
-  --forest-hover: #172A21;
-  --moss: #5E7A5A;
-  --ochre: #B8862F;
-  --ochre-soft: rgba(184, 134, 47, 0.12);
-  --rule: #C9C0AA;
-  --rule-soft: rgba(201, 192, 170, 0.55);
-
-  --risk-low: #4F7A4A;
-  --risk-med: #C28A2B;
-  --risk-high: #A8432F;
-
-  --overlay: rgba(27, 36, 32, 0.40);
-  --map-shadow: 0 2px 8px rgba(27, 36, 32, 0.10);
-
-  --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  --font-body: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  --radius-sm: 2px;
-  --radius: 3px;
-  --radius-lg: 4px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-[data-theme="dark"] {
-  --paper: #121A16;
-  --paper-2: #18221D;
-  --ink: #E8E3D4;
-  --ink-mut: #A5A091;
-  --forest: #2D4D3E;
-  --forest-hover: #385E4C;
-  --moss: #6C8A68;
-  --ochre: #B8862F;
-  --ochre-soft: rgba(184, 134, 47, 0.16);
-  --rule: #2D3B33;
-  --rule-soft: rgba(45, 59, 51, 0.7);
-  --overlay: rgba(10, 14, 12, 0.55);
-  --map-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
-}
+@import url('/static/fonts/fonts.css');
+@import url('/static/tokens.css');
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -61,23 +16,22 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle 2.5% paper grain overlay on page background */
-.paper-bg {
+/* 2.5% paper grain texture on body */
+body.paper-bg {
   position: relative;
-  background-color: var(--paper);
 }
 
-.paper-bg::before {
+body.paper-bg::before {
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.028;
+  opacity: 0.026;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
 }
 
-.paper-bg > * {
+body.paper-bg > * {
   position: relative;
   z-index: 1;
 }
@@ -102,13 +56,14 @@ a:hover {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--ochre);
   outline-offset: 2px;
 }
 
 .mut {
-  color: var(--ink-mut);
+  color: var(--ink-2);
 }
 
 .mono {
@@ -122,44 +77,59 @@ select:focus-visible {
   line-height: 1.3;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-mut);
+  color: var(--ink-2);
   font-weight: 500;
 }
 
 .serif {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.025em;
+  font-variation-settings: "opsz" 72;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
-/* Brand mark */
+/* Wordmark */
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--ink);
   text-decoration: none;
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .brand:hover {
   text-decoration: none;
 }
 
-.brand-mark {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--forest);
-  border-radius: var(--radius);
-  background: var(--paper-2);
-  display: grid;
-  place-items: center;
-  flex: none;
+/* Survey-pin corner registration marks (L-shaped brass/ink ticks) */
+.survey-frame {
+  position: relative;
 }
 
-/* Buttons: 3px radius, 44px height, no scale bounce */
+.survey-frame .reg-tl,
+.survey-frame .reg-tr,
+.survey-frame .reg-bl,
+.survey-frame .reg-br {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  z-index: 5;
+  border-color: var(--ochre);
+  border-style: solid;
+  border-width: 0;
+}
+
+.survey-frame .reg-tl { top: -1px; left: -1px; border-top-width: 1.5px; border-left-width: 1.5px; }
+.survey-frame .reg-tr { top: -1px; right: -1px; border-top-width: 1.5px; border-right-width: 1.5px; }
+.survey-frame .reg-bl { bottom: -1px; left: -1px; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.survey-frame .reg-br { bottom: -1px; right: -1px; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+/* Buttons: 44px, 3px radius, 1px border, hover shifts bg slightly, no scale */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -167,7 +137,7 @@ select:focus-visible {
   gap: 8px;
   min-height: 44px;
   padding: 0 18px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-ctrl);
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 600;
@@ -182,19 +152,19 @@ select:focus-visible {
 }
 
 .btn:disabled {
-  opacity: 0.52;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .btn-primary {
   background: var(--forest);
-  color: #F4F0E6;
-  border: 1px solid #15261E;
+  color: #F3EEE2;
+  border: 1px solid #14261D;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--forest-hover);
-  color: #F4F0E6;
+  background: var(--forest-2);
+  color: #F3EEE2;
 }
 
 .btn-secondary {
@@ -216,7 +186,7 @@ select:focus-visible {
 
 .btn-subtle:hover:not(:disabled) {
   background: var(--paper-2);
-  border-color: var(--ink-mut);
+  border-color: var(--ink-2);
 }
 
 .btn-danger {
@@ -226,14 +196,14 @@ select:focus-visible {
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: rgba(168, 67, 47, 0.08);
+  background: rgba(165, 64, 44, 0.09);
 }
 
 .btn-block {
   width: 100%;
 }
 
-/* Form fields */
+/* Inputs */
 .field {
   margin-bottom: 16px;
 }
@@ -245,7 +215,7 @@ select:focus-visible {
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-mut);
+  color: var(--ink-2);
   font-weight: 500;
 }
 
@@ -257,7 +227,7 @@ select:focus-visible {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-ctrl);
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--rule);
@@ -268,8 +238,8 @@ select:focus-visible {
 }
 
 .input::placeholder {
-  color: var(--ink-mut);
-  opacity: 0.72;
+  color: var(--ink-2);
+  opacity: 0.7;
 }
 
 .input:focus {
@@ -278,7 +248,14 @@ select:focus-visible {
   border-color: var(--ink);
 }
 
-/* Panels and notices */
+.field-err {
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--risk-high);
+  min-height: 16px;
+}
+
+/* Alerts & Panels */
 .folio-panel {
   background: var(--paper-2);
   border: 1px solid var(--rule);
@@ -307,11 +284,7 @@ select:focus-visible {
   color: var(--risk-low);
 }
 
-.alert-warn {
-  border-left-color: var(--ochre);
-}
-
-/* Restrained skeleton rule lines (no spinner) */
+/* Skeleton rule lines (no spinner) */
 .skel-lines {
   display: flex;
   flex-direction: column;
@@ -337,7 +310,39 @@ select:focus-visible {
   animation: ruleSweep 1.2s var(--ease) infinite;
 }
 
-/* Toasts: flat, bordered, no blur */
+/* Modal & Toast (flat, bordered, 40% ink overlay, no blur) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: var(--overlay);
+  display: none;
+  place-items: center;
+  padding: 20px;
+}
+
+.modal-backdrop.open {
+  display: grid;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 440px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 22px;
+  color: var(--ink);
+}
+
+.modal-box h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1.1;
+  margin: 6px 0 8px;
+}
+
 #toasts {
   position: fixed;
   right: 18px;
@@ -372,7 +377,17 @@ select:focus-visible {
 
 /* Motion: restrained 150 to 200ms */
 .fade-up {
-  animation: fadeUp 220ms var(--ease) both;
+  animation: fadeUp 200ms var(--ease) both;
+}
+
+.draw-poly {
+  stroke-dasharray: 540;
+  stroke-dashoffset: 540;
+  animation: drawOutline 1.2s var(--ease) forwards;
+}
+
+@keyframes drawOutline {
+  to { stroke-dashoffset: 0; }
 }
 
 @keyframes fadeUp {
@@ -390,5 +405,8 @@ select:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .draw-poly {
+    stroke-dashoffset: 0;
   }
 }

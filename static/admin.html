@@ -3,136 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin ledger, LandScan</title>
+<title>Admin ledger — LandScan</title>
 <link rel="stylesheet" href="/static/theme.css">
-<style>
-  .topbar {
-    border-bottom: 1px solid var(--rule);
-    background: var(--paper);
-  }
-  .topbar-inner {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 0 24px;
-    height: 64px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-  .wrap {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 28px 24px 60px;
-  }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    background: var(--paper-2);
-    margin-bottom: 24px;
-  }
-  .stat {
-    padding: 16px 18px;
-    border-right: 1px solid var(--rule);
-  }
-  .stat:last-child { border-right: 0; }
-  .stat .num {
-    font-family: var(--font-display);
-    font-size: 38px;
-    line-height: 1;
-    margin-top: 8px;
-  }
-  .panels {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-  .panel {
-    background: var(--paper-2);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    padding: 18px;
-    overflow: auto;
-  }
-  .panel h2 {
-    margin: 0 0 12px;
-    font-size: 16px;
-    font-weight: 600;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th, td {
-    text-align: left;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--rule);
-  }
-  th {
-    font-family: var(--font-mono);
-    color: var(--ink-mut);
-    font-weight: 500;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  tr:last-child td { border-bottom: 0; }
-  .role-tag {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    border: 1px solid var(--rule);
-    padding: 2px 6px;
-    border-radius: var(--radius-sm);
-    background: var(--paper);
-  }
-  @media (max-width: 820px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
-    .stat { border-bottom: 1px solid var(--rule); }
-    .panels { grid-template-columns: 1fr; }
-  }
-</style>
+<link rel="stylesheet" href="/static/css/subpages.css">
 </head>
 <body class="paper-bg">
-  <header class="topbar">
-    <div class="topbar-inner">
+  <header class="sub-topbar">
+    <div class="sub-topbar-inner">
       <a class="brand" href="/app">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="4 6 10 3 20 7 15 20 5 17"></polygon>
-            <circle cx="12" cy="11" r="2" stroke="#B8862F"></circle>
-          </svg>
-        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8862F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/>
+          <circle cx="12" cy="11" r="2"/>
+        </svg>
         <span>LandScan Admin</span>
       </a>
-      <div style="display:flex; gap:10px">
-        <button class="btn btn-subtle" id="reindexBtn" style="min-height:38px; padding:0 14px; font-size:13px">Reindex stale labels</button>
-        <a class="btn btn-primary" href="/app" style="min-height:38px; padding:0 14px; font-size:13px">Back to map</a>
+      <div style="display:flex; gap:10px; align-items:center">
+        <button type="button" class="btn btn-subtle" id="themeBtn" style="min-height:36px; padding:0 10px; font-size:11px; font-family:var(--font-mono)">Dark mode</button>
+        <button type="button" class="btn btn-subtle" id="reindexBtn" style="min-height:36px; padding:0 12px; font-size:12px">Reindex stale labels</button>
+        <a class="btn btn-primary" href="/app" style="min-height:36px; padding:0 14px; font-size:12px">Back to map</a>
       </div>
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="sub-wrap">
     <div id="msgBox" class="alert-box" style="display:none"></div>
 
-    <div class="stats" id="stats">
+    <div class="adm-stats" id="stats">
       <div class="stat"><div class="mono-label">Registered users</div><div class="skel-lines"><div class="skel-line"></div></div></div>
       <div class="stat"><div class="mono-label">Guest visitors</div><div class="skel-lines"><div class="skel-line"></div></div></div>
       <div class="stat"><div class="mono-label">Saved plots</div><div class="skel-lines"><div class="skel-line"></div></div></div>
       <div class="stat"><div class="mono-label">Training labels</div><div class="skel-lines"><div class="skel-line"></div></div></div>
     </div>
 
-    <div class="panels">
-      <section class="panel">
+    <div class="adm-panels">
+      <section class="folio-panel adm-panel">
         <h2>Recent accounts</h2>
         <table>
           <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
           <tbody id="usersBody"></tbody>
         </table>
       </section>
-      <section class="panel">
+      <section class="folio-panel adm-panel">
         <h2>Recent security activity</h2>
         <table>
           <thead><tr><th>Action</th><th>Details</th><th>IP</th></tr></thead>
@@ -142,55 +53,7 @@
     </div>
   </main>
 
-<script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
-async function load() {
-  const r = await fetch('/api/admin/overview');
-  if (r.status === 401 || r.status === 403) {
-    location.href = '/app';
-    return;
-  }
-  const d = await r.json();
-  $('stats').innerHTML = `
-    <div class="stat"><div class="mono-label">Registered users</div><div class="num mono">${d.users}</div></div>
-    <div class="stat"><div class="mono-label">Guest visitors</div><div class="num mono">${d.guests}</div></div>
-    <div class="stat"><div class="mono-label">Saved plots</div><div class="num mono">${d.saved_reports}</div></div>
-    <div class="stat"><div class="mono-label">Training labels</div><div class="num mono">${d.labels}</div></div>
-  `;
-  $('usersBody').innerHTML = d.recent_users.map(u => `
-    <tr><td>${esc(u.name)}</td><td class="mut mono" style="font-size:12px">${esc(u.email)}</td><td><span class="role-tag">${esc(u.role)}</span></td></tr>
-  `).join('') || '<tr><td colspan="3" class="mut">No accounts yet.</td></tr>';
-  $('logsBody').innerHTML = d.recent_logs.map(l => `
-    <tr><td class="mono" style="font-size:12px"><b>${esc(l.action)}</b></td><td class="mut">${esc(l.detail)}</td><td class="mut mono" style="font-size:12px">${esc(l.ip)}</td></tr>
-  `).join('') || '<tr><td colspan="3" class="mut">No activity recorded yet.</td></tr>';
-}
-
-$('reindexBtn').addEventListener('click', async () => {
-  const btn = $('reindexBtn');
-  btn.disabled = true;
-  btn.textContent = 'Reindexing...';
-  const box = $('msgBox');
-  try {
-    const r = await fetch('/api/reindex', { method: 'POST' });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || 'Could not reindex labels.');
-    box.className = 'alert-box alert-ok';
-    box.textContent = `Reindexed ${d.reindexed} labels.`;
-    box.style.display = 'block';
-    load();
-  } catch (e) {
-    box.className = 'alert-box alert-err';
-    box.textContent = e.message;
-    box.style.display = 'block';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Reindex stale labels';
-  }
-});
-
-load();
-</script>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/admin.js"></script>
 </body>
 </html>

@@ -3,109 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy and Terms, LandScan</title>
+<title>Privacy and Terms — LandScan</title>
 <link rel="stylesheet" href="/static/theme.css">
-<style>
-  .wrap {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 0 24px 64px;
-  }
-  .top {
-    border-bottom: 1px solid var(--rule);
-    background: var(--paper);
-    margin-bottom: 36px;
-  }
-  .top-inner {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 0 24px;
-    height: 64px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .doc-sec {
-    padding: 28px;
-    background: var(--paper-2);
-    border: 1px solid var(--rule);
-    border-radius: var(--radius);
-    margin-bottom: 24px;
-  }
-  .doc-sec h1 {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: 32px;
-    margin: 6px 0 8px;
-  }
-  .doc-sec h2 {
-    margin: 22px 0 6px;
-    padding-top: 14px;
-    border-top: 1px solid var(--rule);
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .doc-sec p {
-    color: var(--ink-mut);
-    font-size: 14px;
-    line-height: 1.65;
-    margin: 0 0 10px;
-  }
-</style>
+<link rel="stylesheet" href="/static/css/subpages.css">
 </head>
 <body class="paper-bg">
-  <header class="top">
-    <div class="top-inner">
+  <header class="sub-topbar">
+    <div class="sub-topbar-inner" style="max-width:780px">
       <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="4 6 10 3 20 7 15 20 5 17"></polygon>
-            <circle cx="12" cy="11" r="2" stroke="#B8862F"></circle>
-          </svg>
-        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8862F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/>
+          <circle cx="12" cy="11" r="2"/>
+        </svg>
         <span>LandScan</span>
       </a>
-      <a class="btn btn-subtle" href="/" style="min-height:38px; padding:0 14px; font-size:13px">Back to home</a>
+      <div style="display:flex; gap:10px; align-items:center">
+        <button type="button" class="btn btn-subtle" id="themeBtn" style="min-height:36px; padding:0 10px; font-size:11px; font-family:var(--font-mono)">Dark mode</button>
+        <a class="btn btn-subtle" href="/" style="min-height:36px; padding:0 14px; font-size:13px">Back to home</a>
+      </div>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="doc-sec fade-up" id="privacy">
+  <main class="sub-wrap" style="max-width:780px">
+    <section class="folio-panel doc-card fade-up" id="privacy">
       <div class="mono-label">Record 01</div>
       <h1>Privacy policy</h1>
       <p>How LandScan handles your account and plot checks in simple terms.</p>
 
       <h2>What we store</h2>
-      <p>When you create an account, we store your name, email address, and a securely hashed password. Plain text passwords are never saved.</p>
+      <p>When you create an account, we store your name, email address, and an Argon2id hashed password. Plain text passwords are never stored.</p>
 
-      <h2>Your saved plots and boundary files</h2>
-      <p>Plots you choose to save stay private to your signed in account. Uploaded KML and GeoJSON boundary files are checked strictly for valid coordinates and are not shared with other users.</p>
+      <h2>Saved plots and boundary files</h2>
+      <p>Saved plot records stay scoped to your signed in account. Uploaded KML, GeoJSON, and zipped Shapefile boundaries are parsed in memory for coordinates and are not written to web served directories.</p>
 
-      <h2>Browser sessions</h2>
-      <p>We use a single signed HTTP only cookie to keep you signed in. Signing out deletes your active session on the server.</p>
+      <h2>Sessions, export, and deletion</h2>
+      <p>Authentication uses signed HTTP only cookies with idle and absolute expiry. You can export your account data as JSON or delete your account at any time inside settings.</p>
     </section>
 
-    <section class="doc-sec fade-up" id="terms" style="animation-delay:60ms">
+    <section class="folio-panel doc-card fade-up" id="terms">
       <div class="mono-label">Record 02</div>
       <h1>Terms of use</h1>
       <p>Important points to know before relying on any satellite screening result.</p>
 
       <h2>Screening evidence only</h2>
-      <p>LandScan provides early screening signals from 10 m satellite datasets. It is not legal advice, a title search, or an official survey.</p>
+      <p>LandScan provides early screening signals from 10 m satellite datasets and regional water archives. It is not legal advice, a title search, or an official revenue survey.</p>
 
       <h2>Local verification</h2>
-      <p>Water buffer limits, land conversion approvals, and survey boundaries differ by local authority. Always verify official revenue records and visit the property before closing.</p>
+      <p>Water buffer limits, land conversion approvals, and survey boundaries differ by local authority. Always verify official records on lakes.hmda.gov.in and Bhu Bharathi and inspect the site before closing.</p>
 
-      <h2>Fair and safe use</h2>
-      <p>Automated scraping, repeated login guessing, uploading non boundary files, or attempting to access another user's saved plots or admin tools is not permitted.</p>
+      <h2>Safe use</h2>
+      <p>Automated scraping, repeated login guessing, uploading malicious files, or attempting to access another user's saved plots or admin routes is prohibited.</p>
     </section>
   </main>
 
-<script>
-if (location.pathname === '/terms') {
-  const el = document.getElementById('terms');
-  if (el) el.scrollIntoView({ behavior: 'smooth' });
-}
-</script>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/legal.js"></script>
 </body>
 </html>

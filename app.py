@@ -1,8 +1,10 @@
 """FastAPI server for LandScan. Run: uvicorn app:app --reload"""
+import base64
 import hashlib
 import json
 import logging
 import os
+import secrets
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -11,7 +13,8 @@ from typing import List, Optional
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,17 +25,36 @@ import logic
 import model
 import pdf
 from ee_batch import feature_from_raw
-from security import LIMITER, clean_text, client_ip, safe_next
+from security import (
+    LIMITER,
+    clean_text,
+    client_ip,
+    parse_shapefile_zip,
+    safe_next,
+    sign_token,
+    verify_signed_token,
+)
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("landscan")
 
 app = FastAPI(title="LandScan", docs_url=None, redoc_url=None, openapi_url=None)
 HERE = os.path.dirname(__file__)
 SESSION_COOKIE = "landscan_session"
-MAX_UPLOAD_BYTES = 512 * 1024
+CSRF_COOKIE = "landscan_csrf"
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 auth.promote_admin_from_env()
+
+allowed_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+if allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
+    )
 
 
 class TTL:
@@ -61,7 +83,25 @@ class TTL:
 RAW, THUMBS = TTL(256, 3600), TTL(64, 3600)
 
 
-# ---------- middleware: security headers + CSRF origin guard ----------
+def _is_https(request: Request) -> bool:
+    return request.headers.get("x-forwarded-proto", "").lower() == "https" or request.url.scheme == "https"
+
+
+def _set_csrf_cookie(resp: Response, request: Request, val: str = None) -> str:
+    token = val or sign_token(secrets.token_urlsafe(24))
+    resp.set_cookie(
+        key=CSRF_COOKIE,
+        value=token,
+        max_age=auth.SESSION_DAYS * 86400,
+        httponly=False,
+        samesite="lax",
+        secure=_is_https(request),
+        path="/",
+    )
+    return token
+
+
+# ---------- middleware: security headers + CSRF protection ----------
 
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
@@ -75,23 +115,40 @@ async def security_middleware(request: Request, call_next):
             if urlparse(origin).netloc.lower() != host.lower():
                 return JSONResponse({"detail": "Request origin does not match this site."}, status_code=403)
 
+        has_session = bool(request.cookies.get(SESSION_COOKIE))
+        csrf_cookie = request.cookies.get(CSRF_COOKIE)
+        csrf_header = request.headers.get("x-csrf-token", "")
+        if has_session or csrf_cookie:
+            if not csrf_cookie or not csrf_header or not secrets.compare_digest(csrf_cookie, csrf_header):
+                return JSONResponse({"detail": "Missing or invalid CSRF token. Refresh the page and try again."}, status_code=403)
+            if not verify_signed_token(csrf_cookie):
+                return JSONResponse({"detail": "Invalid CSRF token."}, status_code=403)
+
     resp = await call_next(request)
+    if _is_https(request):
+        resp.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    resp.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+    resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)"
+    resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     resp.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://unpkg.com; "
-        "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; "
-        "font-src 'self' https://fonts.gstatic.com data:; "
-        "img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://unpkg.com; "
+        "script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "font-src 'self'; "
+        "img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
         "connect-src 'self' https://nominatim.openstreetmap.org; "
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     )
     path = request.url.path
-    if path.startswith("/api/") or path in ("/app", "/admin", "/login", "/signup"):
+    if path.startswith("/api/") or path in ("/app", "/admin", "/login", "/signup", "/forgot-password", "/reset-password"):
         resp.headers["Cache-Control"] = "no-store"
+
+    # Ensure browser HTML pages receive a fresh double-submit CSRF cookie if absent
+    if request.method == "GET" and path in ("/", "/login", "/signup", "/forgot-password", "/reset-password", "/app", "/admin"):
+        if not request.cookies.get(CSRF_COOKIE) or not verify_signed_token(request.cookies.get(CSRF_COOKIE, "")):
+            _set_csrf_cookie(resp, request)
     return resp
 
 
@@ -104,13 +161,36 @@ class StrictModel(BaseModel):
 class SignupIn(StrictModel):
     name: str = Field(..., min_length=2, max_length=60)
     email: str = Field(..., min_length=5, max_length=254)
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str = Field(..., min_length=10, max_length=128)
 
 
 class LoginIn(StrictModel):
     email: str = Field(..., min_length=3, max_length=254)
     password: str = Field(..., min_length=1, max_length=128)
+    totp_code: Optional[str] = Field(None, max_length=10)
     next: Optional[str] = None
+
+
+class ForgotIn(StrictModel):
+    email: str = Field(..., min_length=5, max_length=254)
+
+
+class ResetIn(StrictModel):
+    token: str = Field(..., min_length=16, max_length=128)
+    password: str = Field(..., min_length=10, max_length=128)
+
+
+class ChangePwIn(StrictModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=10, max_length=128)
+
+
+class TotpCodeIn(StrictModel):
+    code: str = Field(..., min_length=6, max_length=10)
+
+
+class PasswordConfirmIn(StrictModel):
+    password: str = Field("", max_length=128)
 
 
 class PlotIn(StrictModel):
@@ -135,10 +215,16 @@ class LabelUpdate(StrictModel):
     label: str = Field(..., min_length=2, max_length=40)
 
 
+class BoundaryIn(StrictModel):
+    filename: str = Field(..., min_length=1, max_length=160)
+    content: Optional[str] = Field(None, max_length=MAX_UPLOAD_BYTES)
+    content_b64: Optional[str] = Field(None, max_length=7 * 1024 * 1024)
+
+
 # ---------- auth & rate helpers ----------
 
-def rate_check(bucket: str, key: str, limit: int, window_sec: int):
-    ok, retry = LIMITER.check(bucket, key, limit, window_sec)
+def rate_check(bucket: str, key: str, limit: int, window_sec: int, backoff: bool = False):
+    ok, retry = LIMITER.check(bucket, key, limit, window_sec, backoff=backoff)
     if not ok:
         raise HTTPException(
             status_code=429,
@@ -168,16 +254,16 @@ def require_admin(user=Depends(require_user)):
 
 
 def _set_session_cookie(resp: Response, request: Request, cookie_val: str):
-    is_https = request.headers.get("x-forwarded-proto", "").lower() == "https" or request.url.scheme == "https"
     resp.set_cookie(
         key=SESSION_COOKIE,
         value=cookie_val,
         max_age=auth.SESSION_DAYS * 86400,
         httponly=True,
         samesite="lax",
-        secure=is_https,
+        secure=_is_https(request),
         path="/",
     )
+    _set_csrf_cookie(resp, request)
 
 
 # ---------- plot & report helpers ----------
@@ -195,7 +281,6 @@ def rid_of(spec, owner_id: int):
 
 
 def get_raw(spec, owner_id: int):
-    """Earth Engine result for this plot, scoped to owner_id and cached."""
     rid = rid_of(spec, owner_id)
     hit = RAW.get(rid)
     if hit is None:
@@ -231,6 +316,15 @@ def health():
     return {"status": "ok", "ee_ready": ee_data.ee_ready()}
 
 
+@app.get("/.well-known/security.txt")
+def security_txt():
+    return PlainTextResponse(
+        "Contact: https://github.com/uday-8870/Landscan/security\n"
+        "Preferred-Languages: en\n"
+        "Canonical: https://landscan.onrender.com/.well-known/security.txt\n"
+    )
+
+
 @app.api_route("/", methods=["GET", "HEAD"])
 def landing():
     return FileResponse(os.path.join(HERE, "static", "landing.html"))
@@ -250,13 +344,37 @@ def signup_page(request: Request):
     return FileResponse(os.path.join(HERE, "static", "signup.html"))
 
 
+@app.get("/forgot-password")
+@app.get("/reset-password")
+def reset_page():
+    return FileResponse(os.path.join(HERE, "static", "reset.html"))
+
+
+@app.get("/verify-email")
+def verify_email_page(token: str = ""):
+    ok = auth.consume_email_verification(token)
+    msg = "Your email address is verified." if ok else "This verification link is invalid or expired."
+    link = "/app" if ok else "/login"
+    btn_txt = "Open workspace" if ok else "Go to sign in"
+    html = (
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>Email verification, LandScan</title>"
+        "<link rel='stylesheet' href='/static/theme.css'></head>"
+        "<body class='paper-bg' style='min-height:100vh;display:grid;place-items:center;padding:20px'>"
+        "<div class='folio-panel survey-frame' style='max-width:420px;padding:28px;text-align:left'>"
+        "<span class='reg-tl'></span><span class='reg-tr'></span><span class='reg-bl'></span><span class='reg-br'></span>"
+        "<div class='mono-label'>Account verification</div>"
+        f"<h1 class='serif' style='margin:8px 0;font-size:30px'>{msg}</h1>"
+        f"<a class='btn btn-primary' href='{link}' style='margin-top:12px'>{btn_txt}</a>"
+        "</div></body></html>"
+    )
+    return HTMLResponse(html, status_code=200 if ok else 400)
+
+
 @app.get("/privacy")
-def privacy_page():
-    return FileResponse(os.path.join(HERE, "static", "legal.html"))
-
-
 @app.get("/terms")
-def terms_page():
+def legal_page():
     return FileResponse(os.path.join(HERE, "static", "legal.html"))
 
 
@@ -278,10 +396,11 @@ def admin_page(request: Request):
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<title>Access restricted, LandScan</title>"
             "<link rel='stylesheet' href='/static/theme.css'></head>"
-            "<body class='sat-backdrop' style='min-height:100vh;display:grid;place-items:center;padding:20px'>"
-            "<div class='surface-card' style='max-width:420px;padding:28px;text-align:center'>"
-            "<h1 style='margin:0 0 8px;font-size:22px'>Admin access required</h1>"
-            "<p class='mut' style='margin:0 0 20px'>This page is only available to workspace administrators.</p>"
+            "<body class='paper-bg' style='min-height:100vh;display:grid;place-items:center;padding:20px'>"
+            "<div class='folio-panel' style='max-width:420px;padding:28px'>"
+            "<div class='mono-label'>Restricted</div>"
+            "<h1 class='serif' style='margin:8px 0;font-size:28px'>Admin access required</h1>"
+            "<p class='mut' style='margin:0 0 18px'>This ledger is restricted to workspace administrators.</p>"
             "<a class='btn btn-primary' href='/app'>Back to workspace</a>"
             "</div></body></html>"
         )
@@ -289,19 +408,45 @@ def admin_page(request: Request):
     return FileResponse(os.path.join(HERE, "static", "admin.html"))
 
 
-# ---------- auth API ----------
+# ---------- auth & account API ----------
+
+@app.get("/api/auth/csrf")
+def api_csrf(request: Request):
+    tok = request.cookies.get(CSRF_COOKIE)
+    if not tok or not verify_signed_token(tok):
+        tok = sign_token(secrets.token_urlsafe(24))
+    resp = JSONResponse({"csrf_token": tok})
+    _set_csrf_cookie(resp, request, tok)
+    return resp
+
 
 @app.post("/api/auth/signup")
 def api_signup(body: SignupIn, request: Request):
     ip = client_ip(request)
-    rate_check("signup", ip, 8, 600)
+    rate_check("signup", ip, 8, 600, backoff=True)
     try:
         user = auth.create_user(body.name, body.email, body.password)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    cookie_val = auth.create_session(user["id"], request.headers.get("user-agent", ""))
-    auth.log_event("signup", f"Created account for {user['email']}", user_id=user["id"], ip=ip)
-    resp = JSONResponse({"user": user, "next": "/app"}, status_code=201)
+
+    v_tok = auth.create_email_verification(user["id"])
+    base_url = str(request.base_url).rstrip("/")
+    verify_link = f"{base_url}/verify-email?token={v_tok}"
+    sent = auth.send_email(
+        user["email"],
+        "Verify your LandScan account",
+        f"Confirm your email address by opening:\n{verify_link}\n\nThis link expires in 24 hours.",
+    )
+    if not sent:
+        log.info("Email verification link prepared for user_id=%s", user["id"])
+
+    old_cookie = request.cookies.get(SESSION_COOKIE)
+    cookie_val = auth.create_session(user["id"], request.headers.get("user-agent", ""), old_cookie=old_cookie)
+    auth.log_event("signup", "Created account", user_id=user["id"], ip=ip)
+    payload = {"user": user, "next": "/app", "verification_sent": sent}
+    if not sent and os.environ.get("LANDSCAN_DEV_RESET_PREVIEW", "") == "1":
+        payload["dev_verify_url"] = f"/verify-email?token={v_tok}"
+    resp = JSONResponse(payload, status_code=201)
     _set_session_cookie(resp, request, cookie_val)
     return resp
 
@@ -309,13 +454,18 @@ def api_signup(body: SignupIn, request: Request):
 @app.post("/api/auth/login")
 def api_login(body: LoginIn, request: Request):
     ip = client_ip(request)
-    rate_check("login", ip, 15, 600)
+    rate_check("login_ip", ip, 15, 600, backoff=True)
+    rate_check("login_acct", body.email.strip().lower()[:120], 10, 600, backoff=True)
     try:
-        user = auth.authenticate_user(body.email, body.password)
+        user = auth.authenticate_user(body.email, body.password, totp_code=body.totp_code)
+    except PermissionError:
+        return JSONResponse({"detail": "Enter your 6 digit authenticator code.", "totp_required": True}, status_code=403)
     except ValueError as e:
-        auth.log_event("login_failed", f"Failed sign in for {body.email[:64]}", ip=ip)
+        auth.log_event("login_failed", "Failed sign in attempt", ip=ip)
         raise HTTPException(401, str(e))
-    cookie_val = auth.create_session(user["id"], request.headers.get("user-agent", ""))
+
+    old_cookie = request.cookies.get(SESSION_COOKIE)
+    cookie_val = auth.create_session(user["id"], request.headers.get("user-agent", ""), old_cookie=old_cookie)
     auth.log_event("login", "Signed in", user_id=user["id"], ip=ip)
     target = safe_next(body.next, "/app")
     if target == "/admin" and user["role"] != "admin":
@@ -328,9 +478,10 @@ def api_login(body: LoginIn, request: Request):
 @app.post("/api/auth/guest")
 def api_guest(request: Request):
     ip = client_ip(request)
-    rate_check("guest", ip, 10, 600)
+    rate_check("guest", ip, 10, 600, backoff=True)
     user = auth.create_guest_user()
-    cookie_val = auth.create_session(user["id"], request.headers.get("user-agent", ""))
+    old_cookie = request.cookies.get(SESSION_COOKIE)
+    cookie_val = auth.create_session(user["id"], request.headers.get("user-agent", ""), old_cookie=old_cookie)
     auth.log_event("guest_login", "Started guest workspace", user_id=user["id"], ip=ip)
     resp = JSONResponse({"user": user, "next": "/app"})
     _set_session_cookie(resp, request, cookie_val)
@@ -355,6 +506,127 @@ def api_me(user=Depends(require_user)):
     return {"user": user}
 
 
+@app.post("/api/auth/forgot")
+def api_forgot(body: ForgotIn, request: Request):
+    ip = client_ip(request)
+    rate_check("forgot_ip", ip, 6, 900, backoff=True)
+    rate_check("forgot_acct", body.email.strip().lower()[:120], 4, 900, backoff=True)
+    raw_tok, user_info = auth.create_password_reset(body.email)
+    dev_url = None
+    if raw_tok and user_info:
+        base_url = str(request.base_url).rstrip("/")
+        reset_link = f"{base_url}/reset-password?token={raw_tok}"
+        sent = auth.send_email(
+            user_info["email"],
+            "Reset your LandScan password",
+            f"Reset your password using this single use link:\n{reset_link}\n\nExpires in 30 minutes.",
+        )
+        auth.log_event("password_reset_requested", "Issued single use reset token", user_id=user_info["id"], ip=ip)
+        if not sent and os.environ.get("LANDSCAN_DEV_RESET_PREVIEW", "") == "1":
+            dev_url = f"/reset-password?token={raw_tok}"
+    out = {"message": "If an account matches that email, reset instructions have been prepared."}
+    if dev_url:
+        out["dev_reset_url"] = dev_url
+    return out
+
+
+@app.post("/api/auth/reset")
+def api_reset(body: ResetIn, request: Request):
+    ip = client_ip(request)
+    rate_check("reset", ip, 8, 900, backoff=True)
+    try:
+        info = auth.consume_password_reset(body.token, body.password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    auth.send_email(info["email"], "Your LandScan password was changed", "Your password was reset and active sessions were signed out.")
+    auth.log_event("password_changed", "Password reset completed", user_id=info["id"], ip=ip)
+    return {"ok": True}
+
+
+@app.post("/api/auth/verify/request")
+def api_verify_request(request: Request, user=Depends(require_user)):
+    if user["role"] == "guest":
+        raise HTTPException(400, "Create an account first.")
+    rate_check("verify_req", str(user["id"]), 4, 900)
+    v_tok = auth.create_email_verification(user["id"])
+    base_url = str(request.base_url).rstrip("/")
+    sent = auth.send_email(
+        user["email"],
+        "Verify your LandScan account",
+        f"Confirm your email address:\n{base_url}/verify-email?token={v_tok}\n",
+    )
+    out = {"sent": sent}
+    if not sent and os.environ.get("LANDSCAN_DEV_RESET_PREVIEW", "") == "1":
+        out["dev_verify_url"] = f"/verify-email?token={v_tok}"
+    return out
+
+
+@app.post("/api/auth/change-password")
+def api_change_password(body: ChangePwIn, request: Request, user=Depends(require_user)):
+    if user["role"] == "guest":
+        raise HTTPException(403, "Guest accounts cannot set passwords.")
+    rate_check("changepw", str(user["id"]), 5, 900, backoff=True)
+    try:
+        email = auth.change_password(user["id"], body.current_password, body.new_password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    auth.send_email(email, "Your LandScan password was changed", "All active sessions were signed out.")
+    cookie_val = auth.create_session(user["id"], request.headers.get("user-agent", ""))
+    auth.log_event("password_changed", "Password updated by user", user_id=user["id"], ip=client_ip(request))
+    resp = JSONResponse({"ok": True})
+    _set_session_cookie(resp, request, cookie_val)
+    return resp
+
+
+@app.post("/api/auth/2fa/setup")
+def api_2fa_setup(user=Depends(require_user)):
+    if user["role"] == "guest":
+        raise HTTPException(403, "Create an account to enable two factor authentication.")
+    return auth.setup_totp(user["id"])
+
+
+@app.post("/api/auth/2fa/enable")
+def api_2fa_enable(body: TotpCodeIn, request: Request, user=Depends(require_user)):
+    try:
+        auth.enable_totp(user["id"], body.code)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    auth.log_event("totp_enabled", "Two factor authentication enabled", user_id=user["id"], ip=client_ip(request))
+    return {"ok": True}
+
+
+@app.post("/api/auth/2fa/disable")
+def api_2fa_disable(body: PasswordConfirmIn, request: Request, user=Depends(require_user)):
+    try:
+        auth.disable_totp(user["id"], body.password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    auth.log_event("totp_disabled", "Two factor authentication disabled", user_id=user["id"], ip=client_ip(request))
+    return {"ok": True}
+
+
+@app.get("/api/account/export")
+def api_account_export(user=Depends(require_user)):
+    data = auth.export_user_data(user["id"])
+    return Response(
+        json.dumps(data, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="landscan_account_export.json"'},
+    )
+
+
+@app.delete("/api/account")
+def api_account_delete(body: PasswordConfirmIn, request: Request, user=Depends(require_user)):
+    try:
+        auth.delete_user_account(user["id"], body.password)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    auth.log_event("account_deleted", "Account deleted by owner", user_id=user["id"], ip=client_ip(request))
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(SESSION_COOKIE, path="/")
+    return resp
+
+
 # ---------- boundary upload validation ----------
 
 def _first_geojson_ring(g):
@@ -362,14 +634,17 @@ def _first_geojson_ring(g):
         return None
     t = g.get("type")
     if t == "FeatureCollection":
-        for f in g.get("features") or []:
+        feats = g.get("features") or []
+        if len(feats) > 50:
+            raise ValueError("Boundary file contains too many features.")
+        for f in feats:
             r = _first_geojson_ring(f)
             if r:
                 return r
     elif t == "Feature":
         return _first_geojson_ring(g.get("geometry"))
     elif t == "GeometryCollection":
-        for item in g.get("geometries") or []:
+        for item in (g.get("geometries") or [])[:50]:
             r = _first_geojson_ring(item)
             if r:
                 return r
@@ -386,15 +661,14 @@ def _first_geojson_ring(g):
 
 def _kml_ring(text: str):
     low = text.lower()
-    if "<!doctype" in low or "<!entity" in low:
-        raise ValueError("Unsupported XML declarations in KML file.")
+    if "<!doctype" in low or "<!entity" in low or "<script" in low:
+        raise ValueError("Unsupported XML or script content in KML file.")
     root = ET.fromstring(text)
-    for tag_name in ("Polygon",):
-        for el in root.iter():
-            if el.tag.endswith(tag_name):
-                for sub in el.iter():
-                    if sub.tag.endswith("coordinates") and sub.text:
-                        return _parse_kml_coords(sub.text)
+    for el in root.iter():
+        if el.tag.endswith("Polygon"):
+            for sub in el.iter():
+                if sub.tag.endswith("coordinates") and sub.text:
+                    return _parse_kml_coords(sub.text)
     for el in root.iter():
         if el.tag.endswith("coordinates") and el.text:
             return _parse_kml_coords(el.text)
@@ -410,35 +684,43 @@ def _parse_kml_coords(raw_coords: str):
     return pts
 
 
-class BoundaryIn(StrictModel):
-    filename: str = Field(..., min_length=1, max_length=160)
-    content: str = Field(..., min_length=1, max_length=MAX_UPLOAD_BYTES)
-
-
 @app.post("/api/boundary/parse")
 def parse_boundary(body: BoundaryIn, user=Depends(require_user)):
     rate_check("upload", str(user["id"]), 20, 300)
     filename = body.filename.strip().lower()
-    if not filename.endswith((".kml", ".geojson", ".json", ".xml")):
-        raise HTTPException(400, "Please upload a KML or GeoJSON file.")
-    text = body.content
-    if len(text.encode("utf-8")) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "Boundary file is too large. Maximum size is 512 KB.")
-    if "\x00" in text:
-        raise HTTPException(400, "Invalid file content.")
+    if not filename.endswith((".kml", ".geojson", ".json", ".xml", ".zip")):
+        raise HTTPException(400, "Please upload a KML, GeoJSON, or zipped Shapefile.")
 
     try:
-        stripped = text.lstrip()
-        if stripped.startswith("{") or stripped.startswith("["):
-            ring = _first_geojson_ring(json.loads(text))
-        elif stripped.startswith("<"):
-            ring = _kml_ring(text)
+        if filename.endswith(".zip"):
+            if not body.content_b64:
+                raise ValueError("Missing ZIP archive payload.")
+            raw_bytes = base64.b64decode(body.content_b64, validate=True)
+            if len(raw_bytes) > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "Boundary file exceeds the 5 MB limit.")
+            ring = parse_shapefile_zip(raw_bytes)
         else:
-            raise ValueError("File is not valid KML or GeoJSON.")
+            text = body.content or ""
+            if not text:
+                raise ValueError("Boundary file is empty.")
+            if len(text.encode("utf-8")) > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "Boundary file exceeds the 5 MB limit.")
+            if "\x00" in text:
+                raise HTTPException(400, "Invalid file content.")
+            stripped = text.lstrip()
+            if stripped.startswith("{") or stripped.startswith("["):
+                ring = _first_geojson_ring(json.loads(text))
+            elif stripped.startswith("<"):
+                ring = _kml_ring(text)
+            else:
+                raise ValueError("File content does not match KML or GeoJSON.")
+
         if not ring or len(ring) < 3:
             raise ValueError("No valid plot polygon found in this file.")
         spec = ee_data.norm_spec(polygon=ring)
         return {"polygon": spec["polygon"]}
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:
@@ -468,6 +750,7 @@ def report_post(p: PlotIn, user=Depends(require_user)):
 
 @app.get("/api/report.pdf")
 def report_pdf(
+    request: Request,
     rid: Optional[str] = None,
     lat: Optional[float] = Query(None, ge=-90, le=90),
     lon: Optional[float] = Query(None, ge=-180, le=180),
@@ -497,6 +780,7 @@ def report_pdf(
         return pdf.make(rep, safe_label, th)
 
     data = safe(build)
+    auth.log_event("pdf_export", f"Exported PDF for {spec['lat']:.4f},{spec['lon']:.4f}", user_id=user["id"], ip=client_ip(request))
     return Response(
         data,
         media_type="application/pdf",
@@ -520,13 +804,12 @@ def saved_add(body: SavePlotIn, user=Depends(require_user)):
     if hit["owner_id"] != user["id"] and user["role"] != "admin":
         raise HTTPException(403, "You do not have access to this plot check.")
     rep = make_report(hit["spec"], user["id"])
-    item = auth.save_report(user["id"], body.title, rep)
-    return item
+    return auth.save_report(user["id"], body.title, rep)
 
 
 @app.get("/api/saved/{sid}")
-def saved_get(sid: int, user=Depends(require_user)):
-    if sid < 1:
+def saved_get(sid: str, user=Depends(require_user)):
+    if not sid or len(sid) > 64:
         raise HTTPException(400, "Invalid plot ID.")
     item = auth.get_saved_report(sid, user["id"])
     if not item:
@@ -535,11 +818,12 @@ def saved_get(sid: int, user=Depends(require_user)):
 
 
 @app.delete("/api/saved/{sid}")
-def saved_delete(sid: int, user=Depends(require_user)):
-    if sid < 1:
+def saved_delete(sid: str, request: Request, user=Depends(require_user)):
+    if not sid or len(sid) > 64:
         raise HTTPException(400, "Invalid plot ID.")
     if not auth.delete_saved_report(sid, user["id"]):
         raise HTTPException(404, "Saved plot not found.")
+    auth.log_event("saved_deleted", f"Removed saved plot {sid[:16]}", user_id=user["id"], ip=client_ip(request))
     return {"ok": True}
 
 
@@ -551,7 +835,7 @@ def labels(user=Depends(require_user)):
     is_admin = user["role"] == "admin"
     points = [
         {
-            "id": r["id"],
+            "id": r["public_id"],
             "lat": r["lat"],
             "lon": r["lon"],
             "label": r["label"],
@@ -579,13 +863,13 @@ def label_add(b: LabelIn, request: Request, user=Depends(require_user)):
         lid = model.add_label(b.lat, b.lon, b.label, user_id=user["id"])
     except ValueError as e:
         raise HTTPException(400, str(e))
-    auth.log_event("label_add", f"Added {b.label} label {lid}", user_id=user["id"], ip=client_ip(request))
+    auth.log_event("label_add", f"Added {b.label} label", user_id=user["id"], ip=client_ip(request))
     return {"id": lid, "counts": model.counts()}
 
 
 @app.put("/api/label/{lid}")
-def label_update(lid: int, b: LabelUpdate, user=Depends(require_user)):
-    if lid < 1:
+def label_update(lid: str, b: LabelUpdate, user=Depends(require_user)):
+    if not lid or len(lid) > 64:
         raise HTTPException(400, "Invalid label ID.")
     if user["role"] == "guest":
         raise HTTPException(403, "Create a free account to edit labeled spots.")
@@ -602,8 +886,8 @@ def label_update(lid: int, b: LabelUpdate, user=Depends(require_user)):
 
 
 @app.delete("/api/label/{lid}")
-def label_delete(lid: int, user=Depends(require_user)):
-    if lid < 1:
+def label_delete(lid: str, request: Request, user=Depends(require_user)):
+    if not lid or len(lid) > 64:
         raise HTTPException(400, "Invalid label ID.")
     if user["role"] == "guest":
         raise HTTPException(403, "Create a free account to remove labeled spots.")
@@ -613,6 +897,7 @@ def label_delete(lid: int, user=Depends(require_user)):
         raise HTTPException(404, "Label not found.")
     if status == "forbidden":
         raise HTTPException(403, "You can only remove labels you created.")
+    auth.log_event("label_delete", f"Removed label {lid[:16]}", user_id=user["id"], ip=client_ip(request))
     return {"counts": model.counts()}
 
 
