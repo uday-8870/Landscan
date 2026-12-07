@@ -1,4 +1,5 @@
-"""Hyderabad specific verification using official Telangana TGRAC HMDA, ORR, and GHMC GIS layers."""
+"""Hyderabad specific verification using live Telangana TGRAC GIS with fast bundled GHMC/lake fallback."""
+import gzip
 import json
 import math
 import os
@@ -10,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from logic import verdict_for
 
+HERE = os.path.dirname(__file__)
+DATA_DIR = os.path.join(HERE, "data")
 TGRAC_BASE = "https://www.tgrac.telangana.gov.in/arcgis/rest/services/TIS_Folder/HMDA_ORR_GHMC_Water_Bodies/MapServer"
 HMDA_BBOX = (16.85, 77.90, 17.95, 79.15)  # lat_min, lon_min, lat_max, lon_max
 
@@ -17,12 +20,40 @@ _cache_lock = threading.Lock()
 _cache = {}
 CACHE_TTL = 3600
 
+_local_lock = threading.Lock()
+_local_lakes = None
+_local_streams = None
+_local_wards = None
+
 
 def in_hyderabad_bbox(lat: float, lon: float) -> bool:
     return HMDA_BBOX[0] <= lat <= HMDA_BBOX[2] and HMDA_BBOX[1] <= lon <= HMDA_BBOX[3]
 
 
-def _query_layer(layer_id: int, params: dict, timeout: float = 7.0) -> dict:
+def _load_local_data():
+    global _local_lakes, _local_streams, _local_wards
+    with _local_lock:
+        if _local_lakes is None or _local_streams is None:
+            wp = os.path.join(DATA_DIR, "hyd_water.json.gz")
+            if os.path.exists(wp):
+                with gzip.open(wp, "rt", encoding="utf-8") as f:
+                    payload = json.load(f)
+                    _local_lakes = payload.get("lakes") or []
+                    _local_streams = payload.get("streams") or []
+            else:
+                _local_lakes = []
+                _local_streams = []
+        if _local_wards is None:
+            gp = os.path.join(DATA_DIR, "hyd_wards.json.gz")
+            if os.path.exists(gp):
+                with gzip.open(gp, "rt", encoding="utf-8") as f:
+                    _local_wards = json.load(f) or []
+            else:
+                _local_wards = []
+    return _local_lakes, _local_streams, _local_wards
+
+
+def _query_layer(layer_id: int, params: dict, timeout: float = 4.0) -> dict:
     q = dict(params)
     q["f"] = "json"
     url = f"{TGRAC_BASE}/{layer_id}/query?{urllib.parse.urlencode(q)}"
@@ -146,7 +177,7 @@ def _decimate_coords(coords: list, limit: int = 120) -> list:
     return out
 
 
-def _plot_envelope(spec: dict, pad_m: float = 400.0) -> str:
+def _plot_bounds(spec: dict, pad_m: float = 400.0):
     lat0, lon0 = spec["lat"], spec["lon"]
     if spec.get("polygon"):
         lons = [p[0] for p in spec["polygon"]]
@@ -161,7 +192,12 @@ def _plot_envelope(spec: dict, pad_m: float = 400.0) -> str:
         lon_min, lon_max = lon0 - dlon, lon0 + dlon
     pad_lat = pad_m / 110540.0
     pad_lon = pad_m / (111320.0 * max(0.2, math.cos(math.radians(lat0))))
-    return f"{lon_min - pad_lon:.6f},{lat_min - pad_lat:.6f},{lon_max + pad_lon:.6f},{lat_max + pad_lat:.6f}"
+    return (lon_min - pad_lon, lat_min - pad_lat, lon_max + pad_lon, lat_max + pad_lat)
+
+
+def _plot_envelope(spec: dict, pad_m: float = 400.0) -> str:
+    w, s, e, n = _plot_bounds(spec, pad_m)
+    return f"{w:.6f},{s:.6f},{e:.6f},{n:.6f}"
 
 
 def _clean_status(val: str) -> str:
@@ -169,42 +205,9 @@ def _clean_status(val: str) -> str:
     return s or "Recorded water body"
 
 
-# ---------- main lookup ----------
+# ---------- live TGRAC + local fallback ----------
 
-def check(spec: dict):
-    """Return Hyderabad HMDA and TGRAC spatial verification summary or None if outside region."""
-    lat, lon = float(spec["lat"]), float(spec["lon"])
-    if not in_hyderabad_bbox(lat, lon):
-        return None
-
-    if os.environ.get("LANDSCAN_DEMO_MODE", "").strip().lower() in ("1", "true", "yes"):
-        return {
-            "in_hmda": True,
-            "available": False,
-            "jurisdiction": "Hyderabad HMDA region",
-            "village": None,
-            "mandal": None,
-            "lakes": [],
-            "disappeared": [],
-            "streams": [],
-            "note": "TGRAC live lookup skipped in sample mode.",
-        }
-
-    cache_key = json.dumps(
-        {
-            "lat": round(lat, 4),
-            "lon": round(lon, 4),
-            "r": round(float(spec.get("radius") or 0), 0),
-            "p": len(spec.get("polygon") or []),
-        },
-        sort_keys=True,
-    )
-    now = time.time()
-    with _cache_lock:
-        hit = _cache.get(cache_key)
-        if hit and now - hit[0] < CACHE_TTL:
-            return hit[1]
-
+def _check_live_tgrac(spec: dict, lat: float, lon: float):
     pt_geom = f"{lon:.6f},{lat:.6f}"
     env_400 = _plot_envelope(spec, 400.0)
     env_200 = _plot_envelope(spec, 200.0)
@@ -245,31 +248,18 @@ def check(spec: dict):
             "returnGeometry": "true", "outSR": "4326",
         })
 
-    try:
-        with ThreadPoolExecutor(max_workers=5) as ex:
-            f_bnd = ex.submit(q_boundary)
-            f_vil = ex.submit(q_village)
-            f_lak = ex.submit(q_lakes)
-            f_dis = ex.submit(q_disappeared)
-            f_str = ex.submit(q_streams)
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        f_bnd = ex.submit(q_boundary)
+        f_vil = ex.submit(q_village)
+        f_lak = ex.submit(q_lakes)
+        f_dis = ex.submit(q_disappeared)
+        f_str = ex.submit(q_streams)
 
-            bnd_res = f_bnd.result()
-            vil_res = f_vil.result()
-            lak_res = f_lak.result()
-            dis_res = f_dis.result()
-            str_res = f_str.result()
-    except Exception:
-        return {
-            "in_hmda": True,
-            "available": False,
-            "jurisdiction": "Hyderabad region",
-            "village": None,
-            "mandal": None,
-            "lakes": [],
-            "disappeared": [],
-            "streams": [],
-            "note": "Telangana TGRAC GIS server did not respond in time. Showing global satellite layers only.",
-        }
+        bnd_res = f_bnd.result()
+        vil_res = f_vil.result()
+        lak_res = f_lak.result()
+        dis_res = f_dis.result()
+        str_res = f_str.result()
 
     bnd_feats = bnd_res.get("features") or []
     vil_feats = vil_res.get("features") or []
@@ -280,20 +270,11 @@ def check(spec: dict):
         jurisdiction = vil_feats[0]["attributes"].get("Admin")
 
     if not bnd_feats and not vil_feats and not (lak_res.get("features") or []):
-        res = {
-            "in_hmda": False,
-            "available": True,
-            "jurisdiction": None,
-            "village": None,
-            "mandal": None,
-            "lakes": [],
-            "disappeared": [],
-            "streams": [],
-            "note": None,
+        return {
+            "in_hmda": False, "available": True, "source": "Telangana TGRAC HMDA GIS",
+            "jurisdiction": None, "village": None, "mandal": None,
+            "lakes": [], "disappeared": [], "streams": [], "note": None,
         }
-        with _cache_lock:
-            _cache[cache_key] = (now, res)
-        return res
 
     proj = _proj_fn(lat, lon)
     plot_xy = _plot_ring_xy(spec, proj)
@@ -327,7 +308,6 @@ def check(spec: dict):
             "rings": [_decimate_coords(r) for r in rings[:3]],
         })
     lakes.sort(key=lambda x: x["dist_m"])
-    lakes = lakes[:5]
 
     disappeared = []
     for f in (dis_res.get("features") or []):
@@ -344,7 +324,6 @@ def check(spec: dict):
             "rings": [_decimate_coords(r) for r in rings[:2]],
         })
     disappeared.sort(key=lambda x: x["dist_m"])
-    disappeared = disappeared[:4]
 
     streams = []
     for f in (str_res.get("features") or []):
@@ -361,26 +340,156 @@ def check(spec: dict):
             "paths": [_decimate_coords(p, 80) for p in paths[:2]],
         })
     streams.sort(key=lambda x: x["dist_m"])
-    streams = streams[:4]
 
-    res = {
+    return {
         "in_hmda": True,
         "available": True,
+        "source": "Telangana TGRAC HMDA GIS",
         "jurisdiction": jurisdiction or "HMDA region",
         "village": village,
         "mandal": mandal,
-        "lakes": lakes,
-        "disappeared": disappeared,
-        "streams": streams,
+        "lakes": lakes[:5],
+        "disappeared": disappeared[:4],
+        "streams": streams[:4],
         "note": None,
     }
+
+
+def _check_local_archive(spec: dict, lat: float, lon: float):
+    """Instant local spatial check across bundled Hyderabad water bodies, nalas, and GHMC wards."""
+    all_lakes, all_streams, all_wards = _load_local_data()
+    if not all_lakes and not all_streams and not all_wards:
+        return None
+
+    ward_name = None
+    for w in all_wards:
+        b = w["b"]
+        if b[0] <= lon <= b[2] and b[1] <= lat <= b[3]:
+            if any(_point_in_ring((lon, lat), r) for r in w["r"]):
+                ward_name = w["n"]
+                break
+
+    w_min, s_min, e_max, n_max = _plot_bounds(spec, 400.0)
+    proj = _proj_fn(lat, lon)
+    plot_xy = _plot_ring_xy(spec, proj)
+
+    lakes = []
+    for lk in all_lakes:
+        b = lk["b"]
+        if b[2] < w_min or b[0] > e_max or b[3] < s_min or b[1] > n_max:
+            continue
+        dist_m = _poly_dist_m(plot_xy, lk["r"], proj)
+        if dist_m > 350.0:
+            continue
+        area_m2 = float(lk.get("a") or 0)
+        area_ha = area_m2 / 10000.0
+        area_ac = area_m2 / 4046.86
+        buffer_m = 30 if area_ha >= 10.0 else 9
+        lakes.append({
+            "name": lk["n"],
+            "dist_m": round(dist_m, 1),
+            "buffer_m": buffer_m,
+            "area_acres": round(area_ac, 2),
+            "area_ha": round(area_ha, 2),
+            "status_2023": "Mapped water body",
+            "status_2011": "Mapped water body",
+            "village": ward_name,
+            "mandal": None,
+            "type": lk.get("t") or "lake",
+            "rings": [_decimate_coords(r) for r in lk["r"][:3]],
+        })
+    lakes.sort(key=lambda x: x["dist_m"])
+
+    sw_min, ss_min, se_max, sn_max = _plot_bounds(spec, 200.0)
+    streams = []
+    for st in all_streams:
+        b = st["b"]
+        if b[2] < sw_min or b[0] > se_max or b[3] < ss_min or b[1] > sn_max:
+            continue
+        dist_m = _line_dist_m(plot_xy, st["p"], proj)
+        if dist_m > 120.0:
+            continue
+        streams.append({
+            "dist_m": round(dist_m, 1),
+            "category": st.get("n") or "Stormwater nala",
+            "order": "",
+            "basin": st.get("k") or "Nala",
+            "paths": [_decimate_coords(p, 80) for p in st["p"][:2]],
+        })
+    streams.sort(key=lambda x: x["dist_m"])
+
+    return {
+        "in_hmda": True,
+        "available": True,
+        "source": "Hyderabad OSM, OpenCity tanks and nalas, GHMC wards archive",
+        "jurisdiction": "GHMC" if ward_name else "Hyderabad HMDA",
+        "village": ward_name or "HMDA area",
+        "mandal": "GHMC Ward" if ward_name else None,
+        "lakes": lakes[:5],
+        "disappeared": [],
+        "streams": streams[:4],
+        "note": "Showing bundled Hyderabad lakes, nalas, and GHMC ward archive while Telangana TGRAC live server is unreachable.",
+    }
+
+
+def check(spec: dict):
+    """Return Hyderabad verification summary using live TGRAC GIS or local bundled archive."""
+    lat, lon = float(spec["lat"]), float(spec["lon"])
+    if not in_hyderabad_bbox(lat, lon):
+        return None
+
+    if os.environ.get("LANDSCAN_DEMO_MODE", "").strip().lower() in ("1", "true", "yes"):
+        return {
+            "in_hmda": True,
+            "available": False,
+            "source": "Sample mode",
+            "jurisdiction": "Hyderabad HMDA region",
+            "village": None,
+            "mandal": None,
+            "lakes": [],
+            "disappeared": [],
+            "streams": [],
+            "note": "Hyderabad live lookup skipped in sample mode.",
+        }
+
+    cache_key = json.dumps(
+        {
+            "lat": round(lat, 4),
+            "lon": round(lon, 4),
+            "r": round(float(spec.get("radius") or 0), 0),
+            "p": len(spec.get("polygon") or []),
+        },
+        sort_keys=True,
+    )
+    now = time.time()
+    with _cache_lock:
+        hit = _cache.get(cache_key)
+        if hit and now - hit[0] < CACHE_TTL:
+            return hit[1]
+
+    try:
+        res = _check_live_tgrac(spec, lat, lon)
+    except Exception:
+        res = _check_local_archive(spec, lat, lon) or {
+            "in_hmda": True,
+            "available": False,
+            "source": "Unavailable",
+            "jurisdiction": "Hyderabad region",
+            "village": None,
+            "mandal": None,
+            "lakes": [],
+            "disappeared": [],
+            "streams": [],
+            "note": "Telangana TGRAC GIS server did not respond in time. Showing global satellite layers only.",
+        }
+
     with _cache_lock:
         _cache[cache_key] = (now, res)
     return res
 
 
 def apply(report: dict, hyd):
-    """Merge Hyderabad TGRAC findings into the report flags and risk score."""
+    """Merge Hyderabad lake and buffer findings into the report flags and risk score."""
     report["hyderabad"] = hyd
     if not hyd or not hyd.get("in_hmda"):
         return report
@@ -405,21 +514,21 @@ def apply(report: dict, hyd):
         if dist == 0:
             report["flags"].insert(0, {
                 "level": "high",
-                "title": f"Inside official HMDA water body: {top['name']}",
-                "detail": f"TGRAC map records place this plot inside {top['name']}, {top['area_acres']:.1f} acres, marked as {top['status_2023'].lower()}. {rule_text}",
+                "title": f"Inside Hyderabad water body: {top['name']}",
+                "detail": f"Map records place this plot inside {top['name']}, {top['area_acres']:.1f} acres, marked as {top['status_2023'].lower()}. {rule_text}",
             })
             report["risk"] = min(100, report["risk"] + 40)
         elif dist <= buf:
             report["flags"].insert(0, {
                 "level": "high",
                 "title": f"Inside {buf} m buffer of {top['name']}",
-                "detail": f"Plot sits {dist:.0f} m from the official TGRAC boundary of {top['name']}. {rule_text}",
+                "detail": f"Plot sits {dist:.0f} m from the mapped boundary of {top['name']}. {rule_text}",
             })
             report["risk"] = min(100, report["risk"] + 35)
         elif dist <= 120:
             report["flags"].append({
                 "level": "medium",
-                "title": f"Near official HMDA water body: {top['name']}",
+                "title": f"Near Hyderabad water body: {top['name']}",
                 "detail": f"Plot sits {dist:.0f} m from {top['name']}, marked as {top['status_2023'].lower()}. Confirm official FTL pillars on site.",
             })
             report["risk"] = min(100, report["risk"] + 15)
@@ -447,7 +556,7 @@ def apply(report: dict, hyd):
             report["flags"].append({
                 "level": "medium",
                 "title": f"Drainage stream or nala within {s0['dist_m']:.0f} m",
-                "detail": "TGRAC drainage map shows a stream line near this boundary. Check local nala buffer width.",
+                "detail": "Drainage records show a stream line near this boundary. Check local nala buffer width.",
             })
             report["risk"] = min(100, report["risk"] + 15)
 

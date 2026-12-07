@@ -150,17 +150,18 @@ def make(rep, label="", thumbs=None):
         lakes = hyd.get("lakes") or []
         dis = hyd.get("disappeared") or []
         streams = hyd.get("streams") or []
+        is_live = "TGRAC HMDA GIS" in str(hyd.get("source") or "")
         top_lake = f"{xml_escape(lakes[0]['name'])}, {lakes[0]['dist_m']:.0f} m" if lakes else "None within 350 m"
         buf_rule = f"{lakes[0]['buffer_m']} m GO 168 buffer" if lakes else "n/a"
         lake_st = xml_escape(lakes[0]["status_2023"]) if lakes else "n/a"
-        dis_txt = f"{dis[0]['dist_m']:.0f} m away, {dis[0]['area_acres']:.1f} ac" if dis else "None within 150 m"
-        str_txt = f"{streams[0]['dist_m']:.0f} m away" if streams else "None within 120 m"
+        dis_txt = f"{dis[0]['dist_m']:.0f} m away, {dis[0]['area_acres']:.1f} ac" if dis else ("None within 150 m" if is_live else "TGRAC offline")
+        str_txt = f"{xml_escape(str(streams[0].get('category') or 'Nala'))}, {streams[0]['dist_m']:.0f} m away" if streams else "None mapped within 120 m"
         hyd_rows = [
-            ["HYDERABAD TGRAC RECORD", "VALUE"],
+            ["HYDERABAD WATER RECORD", "VALUE"],
             ["Jurisdiction", xml_escape(str(hyd.get("jurisdiction") or "HMDA"))],
-            ["Village and mandal", xml_escape(f"{hyd.get('village') or 'n/a'}, {hyd.get('mandal') or 'n/a'}")],
-            ["Nearest HMDA water body", top_lake],
-            ["Buffer rule and 2023 status", f"{buf_rule}, {lake_st}"],
+            ["Ward or village", xml_escape(", ".join(x for x in (hyd.get("village"), hyd.get("mandal")) if x) or "n/a")],
+            ["Nearest water body", top_lake],
+            ["Buffer rule and status", f"{buf_rule}, {lake_st}"],
             ["Historical disappeared tank", dis_txt],
             ["Nearby stream or nala", str_txt],
         ]

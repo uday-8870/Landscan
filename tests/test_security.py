@@ -295,6 +295,33 @@ class LandScanSecurityTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_hyderabad_local_archive_and_pdf(self):
+        import ee_data
+        import hyderabad
+        import logic
+        import pdf
+
+        # Outside HMDA returns None
+        self.assertIsNone(hyderabad.check({"lat": 12.9716, "lon": 77.5946, "radius": 100}))
+
+        # Inside Durgam Cheruvu (Hyderabad) hits local archive cleanly
+        spec = ee_data.norm_spec(17.4301, 78.3895, 100, None)
+        hyd = hyderabad._check_local_archive(spec, spec["lat"], spec["lon"])
+        self.assertIsNotNone(hyd)
+        self.assertTrue(hyd["in_hmda"])
+        self.assertTrue(hyd["available"])
+        self.assertGreater(len(hyd["lakes"]), 0)
+        self.assertEqual(hyd["lakes"][0]["dist_m"], 0.0)
+        self.assertEqual(hyd["jurisdiction"], "GHMC")
+
+        raw = ee_data.fetch(spec)
+        rep = logic.build(raw)
+        hyderabad.apply(rep, hyd)
+        self.assertGreaterEqual(rep["risk"], 40)
+        self.assertTrue(any("Durgam" in f["title"] or "water body" in f["title"] for f in rep["flags"]))
+        pdf_bytes = pdf.make(rep, "Hyderabad Lake Parcel")
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+
 
 if __name__ == "__main__":
     unittest.main()

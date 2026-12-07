@@ -595,26 +595,28 @@
           </div>`;
       } else {
         const lakes = hyd.lakes || [], dis = hyd.disappeared || [], streams = hyd.streams || [];
+        const isLive = String(hyd.source || '').includes('TGRAC HMDA GIS');
         const topLake = lakes.length ? `${esc(lakes[0].name)}, ${lakes[0].dist_m.toFixed(0)} m` : 'None within 350 m';
         const bufRule = lakes.length ? `${lakes[0].buffer_m} m, ${lakes[0].area_ha} ha` : 'n/a';
         const lakeStatus = lakes.length ? esc(lakes[0].status_2023) : 'n/a';
-        const disTxt = dis.length ? `${dis[0].dist_m.toFixed(0)} m, ${dis[0].area_acres} ac` : 'None within 150 m';
-        const strTxt = streams.length ? `${streams[0].dist_m.toFixed(0)} m away` : 'None within 120 m';
+        const disTxt = dis.length ? `${dis[0].dist_m.toFixed(0)} m, ${dis[0].area_acres} ac` : (isLive ? 'None within 150 m' : 'TGRAC offline');
+        const strTxt = streams.length ? `${esc(streams[0].category || 'Nala')}, ${streams[0].dist_m.toFixed(0)} m away` : 'None mapped within 120 m';
         const locTxt = [hyd.village, hyd.mandal].filter(Boolean).join(', ') || 'n/a';
+        const srcTxt = esc(hyd.source || 'Telangana TGRAC HMDA GIS');
         hydHtml = `
           <div class="sec-block">
             <div class="mono-label sec-block-title">Hyderabad HMDA water record</div>
             <table class="ev">
               <tr><td>Jurisdiction</td><td>${esc(hyd.jurisdiction || 'HMDA')}</td></tr>
-              <tr><td>Village and mandal</td><td>${esc(locTxt)}</td></tr>
-              <tr><td>Nearest HMDA water body</td><td>${topLake}</td></tr>
+              <tr><td>Ward or village</td><td>${esc(locTxt)}</td></tr>
+              <tr><td>Nearest water body</td><td>${topLake}</td></tr>
               <tr><td>GO 168 buffer rule</td><td>${bufRule}</td></tr>
-              <tr><td>TGRAC 2023 status</td><td>${lakeStatus}</td></tr>
+              <tr><td>Lake record status</td><td>${lakeStatus}</td></tr>
               <tr><td>Historical disappeared tank</td><td>${disTxt}</td></tr>
               <tr><td>Nearby stream or nala</td><td>${strTxt}</td></tr>
             </table>
             <div style="border-left:3px solid var(--ochre); padding-left:10px; font-size:12px; margin-top:8px" class="mut">
-              Source: Telangana TGRAC HMDA GIS layers. Confirm FTL pillars on lakes.hmda.gov.in and survey numbers on Bhu Bharathi.
+              Source: ${srcTxt}. Confirm FTL pillars on lakes.hmda.gov.in and survey numbers on Bhu Bharathi.
             </div>
           </div>`;
       }
