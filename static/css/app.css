@@ -112,7 +112,7 @@ body {
   transition: background-color 150ms var(--ease), color 150ms var(--ease);
 }
 
-.tool-btn:last-of-type { border-right: 0; }
+.map-tools > label.tool-btn { border-right: 0; }
 .tool-btn:hover { background: var(--paper-2); }
 .tool-btn.on { background: var(--forest); color: #F3EEE2; }
 .tool-kbd {
@@ -557,7 +557,19 @@ table.ev td:last-child {
   margin-bottom: 12px;
 }
 
-/* Slide-over Saved Plots Drawer */
+/* Slide-over Saved Plots Drawer & Modals (explicitly hidden when closed) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: var(--overlay);
+  display: none;
+  place-items: center;
+  padding: 20px;
+}
+
+.modal-backdrop.open { display: grid; }
+
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -687,7 +699,7 @@ select.field-sel {
     border-right: 0;
     border-bottom: 1px solid var(--rule);
   }
-  .tool-btn:last-of-type { border-bottom: 0; }
+  .map-tools > label.tool-btn { border-right: 0; border-bottom: 0; }
   .tool-btn span:not(.tool-kbd), .tool-kbd { display: none; }
   .rad-popover {
     top: auto;

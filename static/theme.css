@@ -1,5 +1,5 @@
-@import url('/static/fonts/fonts.css');
-@import url('/static/tokens.css');
+@import url('/static/fonts/fonts.css?v=2');
+@import url('/static/tokens.css?v=2');
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -160,6 +160,16 @@ textarea:focus-visible {
   background: var(--forest);
   color: #F3EEE2;
   border: 1px solid #14261D;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-primary {
+    border-color: var(--moss);
+  }
+}
+
+[data-theme="dark"] .btn-primary {
+  border-color: var(--moss);
 }
 
 .btn-primary:hover:not(:disabled) {

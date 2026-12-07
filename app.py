@@ -144,6 +144,8 @@ async def security_middleware(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api/") or path in ("/app", "/admin", "/login", "/signup", "/forgot-password", "/reset-password"):
         resp.headers["Cache-Control"] = "no-store"
+    elif path.startswith("/static/") and path.endswith((".css", ".js")):
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
 
     # Ensure browser HTML pages receive a fresh double-submit CSRF cookie if absent
     if request.method == "GET" and path in ("/", "/login", "/signup", "/forgot-password", "/reset-password", "/app", "/admin"):

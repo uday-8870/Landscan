@@ -148,6 +148,11 @@ class LandScanSecurityTests(unittest.TestCase):
                     self.assertNotIn(b"unpkg.com", body)
                     self.assertNotIn(b"fonts.googleapis.com", body)
 
+            # Static CSS/JS must send no-cache so browsers never serve stale layout styles after deploys
+            st_css, h_css, _ = await anon.req("GET", "/static/theme.css?v=2")
+            self.assertEqual(st_css, 200)
+            self.assertIn("no-cache", h_css.get("cache-control", ""))
+
             # 2. Protected routes and unauthenticated API access
             for p in ("/app", "/admin"):
                 st, h, _ = await anon.req("GET", p)
